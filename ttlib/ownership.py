@@ -128,7 +128,15 @@ def apply_owned(project: Project, plan: OwnershipPlan, now: datetime.datetime) -
         target = backup / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         (project.root / relative).rename(target)
+        _remove_empty_parents(project, (project.root / relative).parent)
     return backup
+
+
+def _remove_empty_parents(project: Project, folder: Path) -> None:
+    """Remove the folders a retired file leaves empty, up to but not including the root."""
+    while folder != project.root and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent
 
 
 def write_records(project: Project, version: str, platforms: set, manifest: dict) -> list:

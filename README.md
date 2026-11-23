@@ -55,7 +55,7 @@ In a project that already has tiny-trellis, `init` upgrades it to the installed 
 - Files tiny-trellis wrote whole (its own code, the skills, the reviewer agents) are tracked with hashes in `.trellis/tiny/manifest.json`. One that still matches its hash is replaced; the old copy goes to `.trellis/tiny/.backup-<time>/`.
 - A file you changed by hand stops the upgrade with a list. Run `tt init --force` to back up your version and overwrite it, or `tt init --keep` to leave it as it is.
 - A skill or agent file you deleted is not recreated. Deleted tiny-trellis code is restored.
-- Files an earlier version installed and this one no longer does are moved into the backup folder, unless you changed them.
+- Files an earlier version installed and this one no longer does are moved into the backup folder, unless you changed them; folders they leave empty are removed.
 - A project set up by a newer version is not downgraded unless you pass `--allow-downgrade`.
 - If the working tree had no unrecorded work before the upgrade, the status line stays clean afterwards; review `git status` and commit the upgrade.
 

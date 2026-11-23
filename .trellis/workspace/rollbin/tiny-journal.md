@@ -23,3 +23,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: 6f91f00 (with uncommitted changes)
+
+## 2026-11-23 16:42
+- Reason: init 移走不再安装的文件后会留下空目录，现在一并删除到项目根为止
+- Changed: README.md, tests/test_upgrade.py, ttlib/ownership.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: self
+- Commit: b85d8b9 (with uncommitted changes)

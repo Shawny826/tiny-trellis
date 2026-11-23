@@ -121,6 +121,8 @@ class UpgradeTest(UpgradeTestCase):
         self.assert_ok(completed)
         self.assertIn(f"retire {unchanged}", completed.stdout)
         self.assertFalse((self.root / unchanged).exists())
+        self.assertFalse((self.root / ".claude/skills/tt-old").exists())
+        self.assertTrue((self.root / ".claude/skills/tt-task/SKILL.md").is_file())
         [backup] = self.backups()
         self.assertEqual((backup / unchanged).read_text(encoding="utf-8"), "old\n")
         self.assertIn(f"note: {edited} no longer used, but left because you changed it",
