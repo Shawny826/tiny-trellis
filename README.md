@@ -69,7 +69,7 @@ What init writes:
 | `AGENTS.md` | The managed block (only the content between the markers is replaced) | Yes |
 | `.claude/CLAUDE.md` | The `@../AGENTS.md` import line. A project with a `CLAUDE.md` at its root gets `@AGENTS.md` there instead, so init adds nothing else to the root | Yes |
 | `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions | Yes |
-| `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The six skills, for Claude Code and Codex respectively | Yes |
+| `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The eight skills, for Claude Code and Codex respectively | Yes |
 | `.claude/settings.local.json`, `.codex/hooks.json` | Hooks (contain machine-specific paths) | No, excluded via `.git/info/exclude` |
 
 ## Migrating from Trellis
@@ -131,12 +131,14 @@ The managed block in `AGENTS.md` keeps only the rules that always apply. The pro
 
 | Skill | Used for | Invoked by |
 |---|---|---|
-| `tt-clarify` | Settling an ambiguous request one question at a time | The agent, or you |
-| `tt-task` | Creating, resuming, handing off, and closing cross-session tasks | The agent, or you |
+| `tt-brainstorm` | Settling an ambiguous request one question at a time | The agent, or you |
+| `tt-task` | Creating a cross-session task | The agent, or you |
+| `tt-continue` | Resuming, updating, and closing a cross-session task | The agent, or you |
 | `tt-review` | Independent review of a high-risk change through the reviewer subagent | The agent, or you |
 | `tt-record` | Writing a confirmed decision or a lesson from a fix into `.trellis/spec/` | The agent, or you |
 | `tt-digest` | Distilling old tasks and journals into specs, one topic at a time | You only |
 | `tt-bootstrap` | Writing the first specs and the knowledge index from the repository | You only |
+| `tt-grillme` | Questioning a plan branch by branch until nothing is left open | You only |
 
 Start a skill in Claude Code with `/tt-bootstrap`, and in Codex with `$tt-bootstrap` or `/skills`.
 

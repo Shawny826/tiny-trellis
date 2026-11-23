@@ -15,3 +15,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: 8396c3c (with uncommitted changes)
+
+## 2026-11-23 16:17
+- Reason: 技能名向上游操作习惯靠拢：tt-clarify 改名 tt-brainstorm，tt-task 拆出 tt-continue，新增仅用户调用的 tt-grillme
+- Changed: AGENTS.md, README.md, docs/design.md, docs/zh/agents-block.zh.md, docs/zh/skills.zh.md, tests/test_skills.py, ttlib/assets/agents-block.md, ttlib/assets/skills/tt-brainstorm/SKILL.md, ttlib/assets/skills/tt-clarify/SKILL.md, ttlib/assets/skills/tt-continue/SKILL.md, ttlib/assets/skills/tt-grillme/SKILL.md, ttlib/assets/skills/tt-task/SKILL.md, ttlib/skills.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: 6f91f00 (with uncommitted changes)

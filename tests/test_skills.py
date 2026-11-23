@@ -21,8 +21,8 @@ def frontmatter(text):
 
 class SkillSourceTest(unittest.TestCase):
     def test_every_source_names_itself_and_has_a_description(self):
-        self.assertEqual(skill_names(), ["tt-bootstrap", "tt-clarify", "tt-digest", "tt-record",
-                                         "tt-review", "tt-task"])
+        self.assertEqual(skill_names(), ["tt-bootstrap", "tt-brainstorm", "tt-continue", "tt-digest",
+                                         "tt-grillme", "tt-record", "tt-review", "tt-task"])
         for name in skill_names():
             fields = frontmatter((ASSETS / "skills" / name / "SKILL.md").read_text("utf-8"))
             self.assertEqual(set(fields), {"name", "description"}, name)

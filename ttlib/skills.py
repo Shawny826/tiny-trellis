@@ -14,7 +14,7 @@ from .errors import TinyError
 from .files import read_exact
 
 SOURCE = Path(__file__).resolve().parent / "assets" / "skills"
-USER_ONLY = ("tt-digest", "tt-bootstrap")
+USER_ONLY = ("tt-digest", "tt-bootstrap", "tt-grillme")
 CLAUDE_USER_ONLY_LINE = "disable-model-invocation: true\n"
 CODEX_USER_ONLY_POLICY = "policy:\n  allow_implicit_invocation: false\n"
 

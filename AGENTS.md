@@ -10,7 +10,7 @@ This repository is trellis-tiny: a lightweight project workflow for Claude Code 
 
 ## Layout
 
-- `ttlib/` is the implementation. `ttlib/assets/` holds what `tt init` installs into a project: the AGENTS.md managed block, the six `tt-*` skills, the reviewer subagent, and the templates.
+- `ttlib/` is the implementation. `ttlib/assets/` holds what `tt init` installs into a project: the AGENTS.md managed block, the eight `tt-*` skills, the reviewer subagent, and the templates.
 - `tests/` holds the test suite.
 - `tt`, `tt.cmd`, and `tt.py` are the launchers and the entry point. `./tt install` puts the `tt` command on PATH.
 - `docs/zh/` holds Chinese reading copies of the managed block, the skills, and the reviewer. When you change the English source in `ttlib/assets/`, update the matching copy.

@@ -233,8 +233,8 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 本机排除规则 | `.git/info/exclude` | 加入 `/.claude/settings.local.json` 和 `/.codex/hooks.json`；两者含本机路径，不进 Git |
 | 上游归档 | `.trellis/archive/upstream-<时间>/` | 仅迁移时创建：移走的上游文件、`MIGRATION.md`，以及让归档文件不被上级规则忽略的 `.gitignore` |
 | 旧任务索引 | `.trellis/spec/upstream-tasks.md` | 仅迁移时创建：每个上游任务一行，链接到它的 `prd.md` 或任务目录 |
-| 技能（Claude Code） | `.claude/skills/tt-*/SKILL.md` | 6 个技能；仅用户调用的两个在头部多一行 `disable-model-invocation: true` |
-| 技能（Codex） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；仅用户调用的两个另有 `agents/openai.yaml` |
+| 技能（Claude Code） | `.claude/skills/tt-*/SKILL.md` | 8 个技能；仅用户调用的三个在头部多一行 `disable-model-invocation: true` |
+| 技能（Codex） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；仅用户调用的三个另有 `agents/openai.yaml` |
 
 日志文件与上游 journal 文件的具体兼容方式待读上游源码后确定。
 
@@ -339,8 +339,10 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 | 技能 | 何时用 | 对应的上游技能 | 调用方式 |
 |---|---|---|---|
-| `tt-clarify` | 需求里有只有用户能做的选择，或验收标准不清：一次问一个问题，写下目标和验收标准 | brainstorm | 模型自动调用 |
-| `tt-task` | 跨会话任务的创建、恢复、交接和结束 | start、continue | 模型自动调用 |
+| `tt-brainstorm` | 需求里有只有用户能做的选择，或验收标准不清：一次问一个问题，写下目标和验收标准 | brainstorm | 模型自动调用 |
+| `tt-grillme` | 用户想在动手前把方案彻底推敲一遍：按决策树逐个分支追问，直到没有未决的分支 | 无（沿用常见的 grill-me 用法） | 仅用户调用 |
+| `tt-task` | 创建跨会话任务 | start | 模型自动调用 |
+| `tt-continue` | 跨会话任务的恢复、每轮更新和结束 | continue | 模型自动调用 |
 | `tt-review` | 高风险改动的独立审查：派发审查子代理，处理回复，没有子代理时退回自检 | check | 模型自动调用 |
 | `tt-record` | 用户确认的决定、修复得出的经验、规则被替换时，更新规范和索引 | update-spec、break-loop | 模型自动调用 |
 | `tt-digest` | 把迁移留下的旧任务和旧日志按主题整理成规范 | mini-trellis 的 session-insight | 仅用户调用 |
@@ -348,7 +350,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 不做成技能的上游步骤：before-dev（写代码前读规范）由受管块中的一句规则覆盖；finish-work 是必做步骤，留在受管块里由 CLI 强制执行，放进技能就要依赖模型记得去调用。
 
-**安装方式。** 每个技能只有一份源文件，头部只写两个平台都读的 `name` 和 `description`。`init` 按平台写入：Claude Code 版本给仅用户调用的技能在头部加一行，Codex 版本原样写入，另给这两个技能加 `agents/openai.yaml`。这样不会把一个平台的专用字段写给另一个平台。
+**安装方式。** 每个技能只有一份源文件，头部只写两个平台都读的 `name` 和 `description`。`init` 按平台写入：Claude Code 版本给仅用户调用的技能在头部加一行，Codex 版本原样写入，另给这些技能加 `agents/openai.yaml`。这样不会把一个平台的专用字段写给另一个平台。
+
+**技能改名与拆分（2026-11-23）。** 为延续上游的操作习惯，技能名向上游靠拢：`tt-clarify` 改名为 `tt-brainstorm`，正文不变；`tt-task` 只保留创建，恢复、每轮更新和结束移入 `tt-continue`，对应上游的 start 与 continue。另新增仅用户调用的 `tt-grillme`：`tt-brainstorm` 在剩下的问题不再影响结果时停止，`tt-grillme` 则沿决策树追问到没有未决分支为止，成本更高，所以不让模型自动调用，也避免模型在两个澄清技能之间选择。已安装的项目升级时，旧的 `tt-clarify` 目录按“本版本不再安装的文件”移入备份。改名后重新统计：受管块约 2,300 字符，5 个模型可自动调用的技能描述合计约 930 字符，8 个技能的正文合计约 11,700 字符。
 
 **常驻篇幅。** 受管块约 2,200 字符，4 个模型可自动调用的技能描述合计约 850 字符，合计约 3,040 字符，比原先受管块单独的约 3,660 字符少 17%，未计各平台列表本身的格式开销。省得不多，因为受管块要指明什么情况用哪个技能，而每个技能的描述也要写清触发条件。主要收益在于步骤正文只在用到时才加载：6 个技能的正文合计约 9,500 字符，若全部写进受管块，每个会话都要付这笔成本。
 
@@ -402,6 +406,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 受管块正文用英文，与全局提示词一致。
 - Windows 上执行验证命令的 shell 默认用 Git Bash，没有时退回 PowerShell 7。
 - 使用技能承载操作步骤，共 6 个，其中 `tt-digest` 和 `tt-bootstrap` 仅用户调用；受管块只保留每次都适用的规则（2026-11-19）。
+- 技能增至 8 个：`tt-clarify` 改名为 `tt-brainstorm`，`tt-task` 拆出 `tt-continue`，新增仅用户调用的 `tt-grillme`（2026-11-23）。
 - 安装方式参照上游 Trellis：`git clone` 后在仓库里运行 `tt install` 得到全局命令 `tt`，默认使用本机的 `python3`，不经过 pip；在项目里运行 `tt init`，已安装的项目再运行 `tt init` 即为升级（2026-11-19）。
 
 由最后一条推出、尚待确认的两点：
