@@ -1,5 +1,5 @@
 ---
-name: tt-clarify
+name: tt-brainstorm
 description: Settle an ambiguous request before implementing. Use when the request leaves a choice only the user can make (scope, behavior, trade-offs) or its acceptance criteria are unclear.
 ---
 
