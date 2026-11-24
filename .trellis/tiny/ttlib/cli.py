@@ -12,7 +12,7 @@ from pathlib import Path
 from . import __version__
 from .errors import TinyError
 from .finish import FinishOptions, finish
-from .install import InitOptions, init
+from .install import InitOptions, init, update
 from .launcher import install, uninstall
 from .project import Project, open_installed
 from .tasks import close_task, new_task
@@ -26,19 +26,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     init_parser = commands.add_parser(
         "init", help="install tiny-trellis here, or upgrade the installation to this version")
-    init_parser.add_argument("--claude", action="store_true",
-                             help="set up Claude Code (with neither flag, a new install sets up both)")
-    init_parser.add_argument("--codex", action="store_true", help="set up Codex")
-    init_parser.add_argument("--dry-run", action="store_true", help="list changes only")
+    _add_setup_arguments(init_parser)
     # Migration is asked for interactively; --migrate answers yes without a terminal.
     init_parser.add_argument("--migrate", action="store_true", help=argparse.SUPPRESS)
-    changed = init_parser.add_mutually_exclusive_group()
-    changed.add_argument("--force", action="store_true",
-                         help="back up tiny-trellis files you changed, then overwrite them")
-    changed.add_argument("--keep", action="store_true",
-                         help="leave tiny-trellis files you changed as they are")
-    init_parser.add_argument("--allow-downgrade", action="store_true",
-                             help="install this version over a newer one")
+    _add_setup_arguments(commands.add_parser(
+        "update", help="upgrade the installation here to this version (init, for an installed "
+                       "project only)"))
 
     for name, text in (("install", "put the tt command on this machine's PATH"),
                        ("uninstall", "remove the tt command that install wrote")):
@@ -65,6 +58,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _add_setup_arguments(parser: argparse.ArgumentParser) -> None:
+    """The options init and update share."""
+    parser.add_argument("--claude", action="store_true",
+                        help="set up Claude Code (with neither flag, a new install sets up both)")
+    parser.add_argument("--codex", action="store_true", help="set up Codex")
+    parser.add_argument("--dry-run", action="store_true", help="list changes only")
+    changed = parser.add_mutually_exclusive_group()
+    changed.add_argument("--force", action="store_true",
+                         help="back up tiny-trellis files you changed, then overwrite them")
+    changed.add_argument("--keep", action="store_true",
+                         help="leave tiny-trellis files you changed as they are")
+    parser.add_argument("--allow-downgrade", action="store_true",
+                        help="install this version over a newer one")
+
+
 def main(argv: list | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
@@ -79,11 +87,13 @@ def main(argv: list | None = None) -> int:
 
 
 def _dispatch(args: argparse.Namespace) -> int:
-    if args.command == "init":
+    if args.command in ("init", "update"):
         platforms = {name for name in ("claude", "codex") if getattr(args, name)}
-        options = InitOptions(platforms, args.dry_run, args.migrate, args.force, args.keep,
+        migrate = getattr(args, "migrate", False)
+        options = InitOptions(platforms, args.dry_run, migrate, args.force, args.keep,
                               args.allow_downgrade)
-        return init(Path.cwd(), options)
+        run = init if args.command == "init" else update
+        return run(Path.cwd(), options)
     if args.command == "install":
         return install(args.python, args.bin_dir)
     if args.command == "uninstall":

@@ -116,6 +116,27 @@ class UpgradeTest(UpgradeTestCase):
         [backup] = self.backups()
         self.assertEqual((backup / SKILL).read_text(encoding="utf-8"), "my own edits\n")
 
+    def test_init_from_the_project_copy_keeps_that_copy(self):
+        manifest = self.manifest()
+        completed = self.tt("init")
+        self.assert_ok(completed)
+        self.assertNotIn("retire", completed.stdout)
+        self.assertTrue((self.root / ".trellis/tiny/ttlib/cli.py").is_file())
+        self.assertEqual(self.manifest(), manifest)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_init_from_an_edited_project_copy_still_reports_the_edit_later(self):
+        copy = ".trellis/tiny/ttlib/journal.py"
+        self.write(copy, self.read(copy) + "# my edit\n")
+        self.write(".trellis/tiny/ttlib/notes.txt", "mine\n")
+        manifest = self.manifest()
+        self.assert_ok(self.tt("update"))
+        self.assertEqual(self.manifest(), manifest)
+        self.assertTrue((self.root / ".trellis/tiny/ttlib/notes.txt").is_file())
+        completed = self.init()
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn(copy, completed.stderr)
+
     def test_deleted_skill_stays_deleted_but_deleted_code_comes_back(self):
         (self.root / SKILL).unlink()
         (self.root / ".trellis/tiny/ttlib/cli.py").unlink()

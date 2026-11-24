@@ -39,3 +39,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: 4d03d1d (with uncommitted changes)
+
+## 2026-11-24 11:54
+- Reason: 从项目副本运行 init/update 会把整个 ttlib 当作不再使用而移走；改为原样保留副本的 manifest 记录，并把修复装进本仓库副本
+- Changed: .trellis/tiny/manifest.json, .trellis/tiny/ttlib/install.py, docs/design.md, tests/test_upgrade.py, ttlib/install.py
+- Verify: `python -m unittest discover -s tests && python3 .trellis/tiny/tt.py update --dry-run` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: dcbab6d (with uncommitted changes)

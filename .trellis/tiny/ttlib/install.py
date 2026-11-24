@@ -1,7 +1,8 @@
 """The init command: install tiny-trellis into a project, or upgrade an installation.
 
 A project without .trellis/tiny/config.json gets a fresh install; a project with
-one is upgraded to this version. Every file's new content is computed before
+one is upgraded to this version; update does the same but refuses a project
+without one. Every file's new content is computed before
 anything is written, so a problem found in any file stops init with no changes.
 An upstream Trellis installation is migrated first, after the user confirms in a
 terminal, or without asking when --migrate is given.
@@ -86,6 +87,14 @@ def init(start: Path, options: InitOptions) -> int:
     return 0
 
 
+def update(start: Path, options: InitOptions) -> int:
+    """init for a project that already has tiny-trellis; anything else is refused."""
+    if load_config(find_project(start)) is None:
+        raise TinyError("tiny-trellis is not installed here, so there is nothing to update; run "
+                        "`tt init` to install it (init also migrates an upstream Trellis setup)")
+    return init(start, options)
+
+
 def _plan(project: Project, options: InitOptions) -> InitPlan:
     git(project.root, "rev-parse", "--verify", "HEAD")
     config = load_config(project)
@@ -101,8 +110,11 @@ def _plan(project: Project, options: InitOptions) -> InitPlan:
     local = {"interpreter": detect_interpreter(), "shell": detect_shell()}
     read = migration.reader() if migration is not None else read_optional
     owned, merged = plan_writes(project, platforms, local, read)
-    ownership = plan_owned(project, owned, load_manifest(project),
-                           UpdateOptions(options.force, options.keep), read)
+    manifest = load_manifest(project)
+    held = _copy_records(project, manifest)
+    rest = {path: value for path, value in manifest.items() if path not in held}
+    ownership = plan_owned(project, owned, rest, UpdateOptions(options.force, options.keep), read)
+    ownership.manifest.update(held)
     records = write_records(project, __version__, platforms, ownership.manifest)
     merged += [Write(path, text) for path, text in records]
     writes = ownership.writes + [write for write in merged if read(write.path) != write.content]
@@ -208,13 +220,26 @@ def _exclude_write(project: Project, platforms: set) -> Write:
 def _tool_files(project: Project) -> list:
     """tt.py and a copy of the ttlib package, unless init runs from that very copy."""
     files = [Write(project.tool / "tt.py", _asset("tt.py"))]
-    if PACKAGE_DIR == (project.tool / "ttlib").resolve():
+    if _runs_from_copy(project):
         return files
     for source in sorted(PACKAGE_DIR.rglob("*")):
         if source.is_file() and "__pycache__" not in source.parts:
             target = project.tool / "ttlib" / source.relative_to(PACKAGE_DIR)
             files.append(Write(target, read_exact(source)))
     return files
+
+
+def _runs_from_copy(project: Project) -> bool:
+    return PACKAGE_DIR == (project.tool / "ttlib").resolve()
+
+
+def _copy_records(project: Project, manifest: dict) -> dict:
+    """Manifest entries of the ttlib copy init is running from. They are kept as recorded,
+    neither rehashed nor retired, so a hand edit to the copy still shows on the next upgrade."""
+    if not _runs_from_copy(project):
+        return {}
+    prefix = project.relative(project.tool / "ttlib") + "/"
+    return {path: value for path, value in manifest.items() if path.startswith(prefix)}
 
 
 def _matches_baseline(project: Project) -> bool | None:
