@@ -1,7 +1,8 @@
 """The init command: install tiny-trellis into a project, or upgrade an installation.
 
 A project without .trellis/tiny/config.json gets a fresh install; a project with
-one is upgraded to this version. Every file's new content is computed before
+one is upgraded to this version; update does the same but refuses a project
+without one. Every file's new content is computed before
 anything is written, so a problem found in any file stops init with no changes.
 An upstream Trellis installation is migrated first, after the user confirms in a
 terminal, or without asking when --migrate is given.
@@ -84,6 +85,14 @@ def init(start: Path, options: InitOptions) -> int:
         record_baseline(project, load_state(project), take_snapshot(project.root))
     _print_next_steps(plan, backup)
     return 0
+
+
+def update(start: Path, options: InitOptions) -> int:
+    """init for a project that already has tiny-trellis; anything else is refused."""
+    if load_config(find_project(start)) is None:
+        raise TinyError("tiny-trellis is not installed here, so there is nothing to update; run "
+                        "`tt init` to install it (init also migrates an upstream Trellis setup)")
+    return init(start, options)
 
 
 def _plan(project: Project, options: InitOptions) -> InitPlan:

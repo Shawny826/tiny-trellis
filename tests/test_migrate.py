@@ -215,6 +215,10 @@ class MigrateRefusalTest(MigrationTestCase):
         self.assertIn("init --migrate", completed.stderr)
         self.assertIn("would migrate: archive 14 upstream file(s)", completed.stdout)
 
+    def test_update_refuses_and_points_to_init(self):
+        completed = self.tt("update", script=SOURCE_SCRIPT)
+        self.assert_untouched(completed, "run `tt init` to install it")
+
     def test_dry_run_without_migrate_previews_the_migration(self):
         completed = self.tt("init", "--dry-run", script=SOURCE_SCRIPT)
         self.assert_ok(completed)

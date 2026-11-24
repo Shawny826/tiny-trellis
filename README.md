@@ -52,6 +52,8 @@ tt init
 
 In a project that already has tiny-trellis, `init` upgrades it to the installed version and keeps the platforms recorded in `.trellis/tiny/config.json`. A flag such as `--codex` adds a platform.
 
+`tt update` does the same for a project that already has tiny-trellis and takes the same flags, for those used to upstream's `trellis update`. In a project without tiny-trellis it stops and points to `tt init`, which is also what migrates an upstream installation.
+
 - Files tiny-trellis wrote whole (its own code, the skills, the reviewer agents) are tracked with hashes in `.trellis/tiny/manifest.json`. One that still matches its hash is replaced; the old copy goes to `.trellis/tiny/.backup-<time>/`.
 - A file you changed by hand stops the upgrade with a list. Run `tt init --force` to back up your version and overwrite it, or `tt init --keep` to leave it as it is.
 - A skill or agent file you deleted is not recreated. Deleted tiny-trellis code is restored.

@@ -243,6 +243,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 命令 | 作用 |
 |---|---|
 | `tt init [--claude] [--codex] [--migrate] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 未安装的项目：全新安装，不带平台参数时两个平台都装。已安装的项目：升级到本机 tt 的版本，见 7.8。所有新内容先算好再写，任何一处出错都不改动文件。项目装有上游 Trellis 时先迁移再安装：在终端里列出计划并询问确认，`--migrate` 免确认，见 7.6 |
+| `tt update [--claude] [--codex] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 与 `tt init` 相同，但只用于已安装的项目；没有 `config.json` 时报错并提示改用 `tt init`，见 7.8 |
 | `tt.py status [--hook]` | 输出一行状态：命令前缀、进行中的任务、未记录改动的文件数 |
 | `tt.py check [--hook]` | 手动运行项目检查；带 `--hook` 时作为结束 hook，失败以退出码 2 阻止结束 |
 | `tt.py finish --reason ... (--verify CMD \| --no-verify WHY) --review self\|independent [--task NAME]` | 复跑检查，执行验证命令，写日志；自上次收尾以来没有改动时拒绝执行 |
@@ -368,7 +369,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 ### 7.8 安装与升级（2026-11-19）
 
-安装方式参照上游 Trellis，只是执行的任务管理逻辑不同。上游用 `npm install -g` 装全局命令，在项目里运行 `trellis init`，升级用 `trellis update`。tiny-trellis 的流程是 `git clone` 之后在仓库里运行 `./tt install`（cmd 和 PowerShell 中是 `.	t install`），得到全局命令 `tt`；安装和升级项目都用 `tt init`，由项目里有没有 `.trellis/tiny/config.json` 决定走哪条路。
+安装方式参照上游 Trellis，只是执行的任务管理逻辑不同。上游用 `npm install -g` 装全局命令，在项目里运行 `trellis init`，升级用 `trellis update`。tiny-trellis 的流程是 `git clone` 之后在仓库里运行 `./tt install`（cmd 和 PowerShell 中是 `.	t install`），得到全局命令 `tt`；安装和升级项目都可以用 `tt init`（升级也可以用别名 `tt update`，见下文），由项目里有没有 `.trellis/tiny/config.json` 决定走哪条路。
+
+**`tt update` 别名（2026-11-23）。** 为延续上游 `trellis update` 的操作习惯，增加 `tt update`：参数与 `init` 相同（不含隐藏的 `--migrate`），执行同一套逻辑，但只用于已安装 tiny-trellis 的项目；在没有 `config.json` 的项目里报错并提示改用 `tt init`，不做全新安装，也不做上游迁移，这样 `update` 不会意外地往一个项目里装东西。
 
 **全局命令不经过 pip。** 仓库根目录自带两个启动脚本：`tt` 供 Git Bash、macOS、Linux 使用，`tt.cmd` 供 cmd 和 PowerShell 使用。它们按 `python3`、`python`、`py -3` 的顺序找第一个 Python 3.9+，这与 hook 选解释器的顺序一致；版本检查会筛掉 Windows 上只是应用商店占位程序的 `python3`。`tt install` 把两个小启动脚本写进 PATH 上的目录（Windows 上是解释器的 `Scripts` 目录，其他系统是 `~/.local/bin`），脚本里写死解释器和本仓库 `tt.py` 的绝对路径，所以 `git pull` 之后全局命令随之更新。不需要 pip，不联网，也不产生构建目录。启动脚本带有标记行，`tt install` 不会覆盖没有该标记的 `tt`，`tt uninstall` 只删除带标记的启动脚本。早先曾改用 pip 的可编辑安装，已换成这种方式并删除了 `pyproject.toml`。
 
@@ -406,6 +409,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 受管块正文用英文，与全局提示词一致。
 - Windows 上执行验证命令的 shell 默认用 Git Bash，没有时退回 PowerShell 7。
 - 使用技能承载操作步骤，共 6 个，其中 `tt-digest` 和 `tt-bootstrap` 仅用户调用；受管块只保留每次都适用的规则（2026-11-19）。
+- 增加 `tt update`，作为仅用于已安装项目的 `tt init`（2026-11-23）。
 - 技能增至 8 个：`tt-clarify` 改名为 `tt-brainstorm`，`tt-task` 拆出 `tt-continue`，新增仅用户调用的 `tt-grillme`（2026-11-23）。
 - 安装方式参照上游 Trellis：`git clone` 后在仓库里运行 `tt install` 得到全局命令 `tt`，默认使用本机的 `python3`，不经过 pip；在项目里运行 `tt init`，已安装的项目再运行 `tt init` 即为升级（2026-11-19）。
 

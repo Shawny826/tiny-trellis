@@ -45,6 +45,12 @@ class FreshInstallTest(UpgradeTestCase):
             self.assertEqual(manifest[path], digest(self.read(path)), path)
         self.assertNotIn("AGENTS.md", manifest)
 
+    def test_update_refuses_a_project_without_tiny_trellis(self):
+        completed = self.tt("update", script=SOURCE_SCRIPT)
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn("run `tt init` to install it", completed.stderr)
+        self.assertFalse((self.root / ".trellis").exists())
+
     def test_project_entry_script_matches_the_source_one(self):
         self.assert_ok(self.init())
         self.assertEqual(self.read(".trellis/tiny/tt.py"),
@@ -77,6 +83,13 @@ class UpgradeTest(UpgradeTestCase):
         self.assertNotEqual(self.read(SKILL), old_skill)
         [backup] = self.backups()
         self.assertEqual((backup / SKILL).read_text(encoding="utf-8"), old_skill)
+
+    def test_update_upgrades_like_init(self):
+        self.set_record("0.0.1")
+        completed = self.tt("update", script=SOURCE_SCRIPT)
+        self.assert_ok(completed)
+        self.assertIn(f"upgrade tiny-trellis from 0.0.1 to {__version__}", completed.stdout)
+        self.assertEqual(self.config()["version"], __version__)
 
     def test_hand_edited_file_stops_init_without_changes(self):
         self.write(SKILL, "my own edits\n")

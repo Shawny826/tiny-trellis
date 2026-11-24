@@ -31,3 +31,11 @@
 - Checks: no project checks registered
 - Review: self
 - Commit: b85d8b9 (with uncommitted changes)
+
+## 2026-11-23 17:08
+- Reason: 延续上游 trellis update 的操作习惯，增加只用于已安装项目的 tt update 别名
+- Changed: README.md, docs/design.md, tests/test_migrate.py, tests/test_upgrade.py, ttlib/cli.py, ttlib/install.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: 4d03d1d (with uncommitted changes)
