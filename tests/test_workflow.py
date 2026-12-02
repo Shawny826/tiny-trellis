@@ -41,8 +41,16 @@ class StatusTest(WorkflowTestCase):
         self.assertIn("2 changed file(s) since the last finish are not recorded",
                       self.hook("status").stdout)
 
-    def test_manual_status_matches_hook(self):
-        self.assertEqual(self.tt("status").stdout, self.hook("status").stdout)
+    def test_manual_status_shows_dashboard_and_prefix(self):
+        manual = self.tt("status")
+        self.assert_ok(manual)
+        self.assertIn("Command:", manual.stdout)
+        self.assertIn(".trellis/tiny/tt.py <command>`", manual.stdout)
+        self.assertIn("No active task.", manual.stdout)
+        self.assertIn("Clean (all changes recorded).", manual.stdout)
+        bar = self.tt("status", "--bar")
+        self.assert_ok(bar)
+        self.assertEqual(bar.stdout.strip(), "tt | task: none | clean")
 
     def test_hook_input_without_cwd_is_an_error(self):
         completed = self.tt("status", "--hook", stdin="{}")

@@ -84,7 +84,12 @@ class RepoTestCase(unittest.TestCase):
             capture_output=True,
             text=True,
             encoding="utf-8",
-            env={**os.environ, **(env or {})},
+            env={
+                **os.environ,
+                "TT_LANG": "en",
+                "TT_DETECTED_PLATFORMS": "",
+                **(env or {}),
+            },
         )
 
     def install(self, *flags: str) -> subprocess.CompletedProcess:

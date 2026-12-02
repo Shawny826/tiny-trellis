@@ -2,15 +2,18 @@
 
 A project without .trellis/tiny/config.json gets a fresh install; a project with
 one is upgraded to this version; update does the same but refuses a project
-without one. Every file's new content is computed before
-anything is written, so a problem found in any file stops init with no changes.
-An upstream Trellis installation is migrated first, after the user confirms in a
-terminal, or without asking when --migrate is given.
+without one. Every file's new content is computed before anything is written, so
+a problem found in any file stops init with no changes. An upstream Trellis
+installation is migrated first, after the user confirms in a terminal, or
+without asking when --migrate or --yes is given.
 """
 from __future__ import annotations
 
 import datetime
 import json
+import os
+import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,20 +23,35 @@ from .checks import discover
 from .environment import detect_interpreter, detect_shell
 from .errors import TinyError
 from .files import read_exact, read_optional, write_exact
-from .hookconfig import claude_groups, codex_groups, merge_hooks
+from .hookconfig import (antigravity_spec, claude_groups, codex_groups,
+                         merge_antigravity_hooks, merge_hooks)
+from .i18n import tr
 from .managed import IMPORT_LINE, NESTED_IMPORT_LINE, apply_block, with_import
 from .migrate import MigrationPlan, apply_migration, describe, plan_migration, require_clean_tree
 from .ownership import (OwnershipPlan, UpdateOptions, apply_owned, compare_versions, load_config,
                         load_manifest, plan_owned, write_records)
 from .project import Project, find_project, git
-from .skills import claude_skills, codex_skills
+from .skills import agents_skills, claude_skills
 from .snapshot import take_snapshot
 from .state import load_baseline, load_state, record_baseline
 from .upstream import is_installed
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS = PACKAGE_DIR / "assets"
-PLATFORMS = ("claude", "codex")
+NATIVE_PLATFORMS = ("claude", "codex", "antigravity")
+PLATFORMS = (*NATIVE_PLATFORMS, "generic")
+PLATFORM_LABELS = {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "generic": "Generic",
+}
+PLATFORM_LABELS_ZH = {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "generic": "通用底座 (AGENTS.md + .agents/skills)",
+}
 TOOL_GITIGNORE = ".runtime/\n.backup-*/\n__pycache__/\n"
 
 
@@ -51,6 +69,7 @@ class InitOptions:
     force: bool = False
     keep: bool = False
     allow_downgrade: bool = False
+    yes: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,15 +84,15 @@ class InitPlan:
 
 
 def init(start: Path, options: InitOptions) -> int:
-    plan = _plan(find_project(start), options)
-    ask = plan.migration is not None and not options.migrate and not options.dry_run
+    project = _ensure_ready_repo(start, options)
+    plan = _plan(project, options)
+    ask = plan.migration is not None and not (options.migrate or options.yes) and not options.dry_run
     _report(plan, options.dry_run or ask)
     if options.dry_run:
         return 0
     if ask and not _confirm_migration():
-        print("Nothing was changed.")
+        print(tr("Nothing was changed.", "未做任何修改。"))
         return 1
-    project = plan.project
     clean_before = _matches_baseline(project)
     now = datetime.datetime.now()
     if plan.migration is not None:
@@ -89,21 +108,196 @@ def init(start: Path, options: InitOptions) -> int:
 
 def update(start: Path, options: InitOptions) -> int:
     """init for a project that already has tiny-trellis; anything else is refused."""
-    if load_config(find_project(start)) is None:
-        raise TinyError("tiny-trellis is not installed here, so there is nothing to update; run "
-                        "`tt init` to install it (init also migrates an upstream Trellis setup)")
+    try:
+        project = find_project(start)
+    except TinyError as error:
+        raise TinyError(
+            tr(
+                "not a Git repository ({detail}); run `tt init` to set up a project",
+                "当前目录不是 Git 仓库（{detail}）；请运行 `tt init` 初始化项目",
+                detail=error,
+            )
+        ) from error
+    if load_config(project) is None:
+        raise TinyError(
+            tr(
+                "tiny-trellis is not installed here, so there is nothing to update; run "
+                "`tt init` to install it (init also migrates an upstream Trellis setup)",
+                "当前项目尚未安装 tiny-trellis，无法执行 update；请运行 `tt init` 进行安装"
+                "（如已有上游 Trellis 也会自动引导迁移）",
+            )
+        )
     return init(start, options)
 
 
+def detect_platforms(root: Path) -> set:
+    """Platforms detected on this machine or already present in the repository."""
+    if "TT_DETECTED_PLATFORMS" in os.environ:
+        raw = os.environ["TT_DETECTED_PLATFORMS"]
+        picked = {item.strip().lower() for item in raw.split(",") if item.strip()}
+        return picked & set(PLATFORMS)
+    found = set()
+    if shutil.which("claude") or (root / ".claude").exists():
+        found.add("claude")
+    if shutil.which("codex") or (root / ".codex").exists():
+        found.add("codex")
+    if (
+        shutil.which("agy")
+        or os.environ.get("ANTIGRAVITY_CLI")
+        or (root / ".agents" / "hooks.json").exists()
+    ):
+        found.add("antigravity")
+    return found
+
+
+def platform_label(name: str, localized: bool = False) -> str:
+    if localized:
+        return tr(PLATFORM_LABELS.get(name, name), PLATFORM_LABELS_ZH.get(name, name))
+    return PLATFORM_LABELS.get(name, name)
+
+
+def _ensure_ready_repo(start: Path, options: InitOptions) -> Project:
+    """Ensure `start` is inside a Git repository with user.name and at least one commit."""
+    interactive = _is_interactive() and not options.yes and not options.dry_run
+    try:
+        project = find_project(start)
+    except TinyError:
+        if options.dry_run:
+            raise TinyError(
+                tr(
+                    "{path} is not a Git repository. Run `git init` and make an initial commit "
+                    "before `--dry-run`.",
+                    "{path} 还不是 Git 仓库。请先运行 `git init` 并完成首次提交后再使用 `--dry-run`。",
+                    path=start,
+                )
+            ) from None
+        if not options.yes and not (
+            interactive
+            and _ask_yes_no(
+                tr(
+                    "No Git repository found in {path}. Run `git init` here now? [Y/n] ",
+                    "在 {path} 未检测到 Git 仓库。是否立即在此执行 `git init`？[Y/n] ",
+                    path=start,
+                ),
+                default=True,
+            )
+        ):
+            raise TinyError(
+                tr(
+                    "{path} is not a Git repository. Run `git init` first, or run `tt init --yes` "
+                    "to initialize Git and an empty commit automatically.",
+                    "{path} 不是 Git 仓库。请先执行 `git init`，或运行 `tt init --yes` 自动初始化。",
+                    path=start,
+                )
+            ) from None
+        _run_git_init(start)
+        project = find_project(start)
+    _ensure_git_identity(project, options, interactive)
+    _ensure_head_commit(project, options, interactive)
+    return project
+
+
+def _run_git_init(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(["git", "init", "-q"], cwd=folder, capture_output=True, text=True)
+    if completed.returncode != 0:
+        raise TinyError(f"git init failed: {completed.stderr.strip()}")
+    print(tr("Initialized empty Git repository in {path}.", "已在 {path} 初始化 Git 仓库。", path=folder))
+
+
+def _ensure_git_identity(project: Project, options: InitOptions, interactive: bool) -> None:
+    """Check git user.name upfront so `finish` does not fail later."""
+    try:
+        name = git(project.root, "config", "user.name").strip()
+    except TinyError:
+        name = ""
+    if name or options.dry_run:
+        return
+    if interactive:
+        entered = _prompt_line(
+            tr(
+                "Git user.name is not set (used for the change journal). Enter a name for this repo: ",
+                "尚未配置 Git user.name（用于变更日志归档）。请输入当前仓库使用的开发者名称：",
+            )
+        )
+        if entered:
+            git(project.root, "config", "user.name", entered)
+            _ensure_git_email_if_missing(project, entered)
+            return
+    if options.yes:
+        fallback = os.environ.get("USER") or os.environ.get("USERNAME") or "developer"
+        git(project.root, "config", "user.name", fallback)
+        _ensure_git_email_if_missing(project, fallback)
+        return
+    raise TinyError(
+        tr(
+            "git user.name is not set; run `git config user.name \"Your Name\"` before `tt init`.",
+            "尚未设置 git user.name；请先运行 `git config user.name \"你的名字\"` 再执行 `tt init`。",
+        )
+    )
+
+
+def _ensure_git_email_if_missing(project: Project, name: str) -> None:
+    try:
+        email = git(project.root, "config", "user.email").strip()
+    except TinyError:
+        email = ""
+    if not email:
+        slug = "".join(ch for ch in name.lower() if ch.isalnum()) or "developer"
+        git(project.root, "config", "user.email", f"{slug}@localhost")
+
+
+def _ensure_head_commit(project: Project, options: InitOptions, interactive: bool) -> None:
+    try:
+        git(project.root, "rev-parse", "--verify", "HEAD")
+        return
+    except TinyError:
+        pass
+    if options.dry_run:
+        raise TinyError(
+            tr(
+                "This Git repository has no commits yet. Make an initial commit before `--dry-run`.",
+                "当前 Git 仓库还没有任何提交记录。请先创建初始提交后再使用 `--dry-run`。",
+            )
+        )
+    if options.yes or (
+        interactive
+        and _ask_yes_no(
+            tr(
+                "This repository has no commits yet. Create an initial empty commit now? [Y/n] ",
+                "当前仓库还没有任何提交记录。是否立即创建一笔初始空提交以建立基线？[Y/n] ",
+            ),
+            default=True,
+        )
+    ):
+        _ensure_git_email_if_missing(project, "developer")
+        git(project.root, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty",
+            "-m", "chore: initial commit")
+        print(tr("Created initial empty commit.", "已创建初始空提交。"))
+        return
+    raise TinyError(
+        tr(
+            "This Git repository has no commits yet. Create an initial commit "
+            "(for example `git commit --allow-empty -m \"initial\"`) or run `tt init --yes`.",
+            "当前 Git 仓库还没有任何提交。请先创建一笔提交（如 `git commit --allow-empty -m \"initial\"`），"
+            "或运行 `tt init --yes` 自动完成。",
+        )
+    )
+
+
 def _plan(project: Project, options: InitOptions) -> InitPlan:
-    git(project.root, "rev-parse", "--verify", "HEAD")
     config = load_config(project)
-    platforms = _platforms(config, options.platforms)
-    if config is not None and compare_versions(config["version"], __version__) > 0 \
-            and not options.allow_downgrade:
-        raise TinyError(f"this project was set up by tiny-trellis {config['version']}, which is "
-                        f"newer than this tt ({__version__}). Update tiny-trellis, or run init "
-                        "--allow-downgrade.")
+    platforms = _resolve_platforms(project, config, options)
+    if (
+        config is not None
+        and compare_versions(config["version"], __version__) > 0
+        and not options.allow_downgrade
+    ):
+        raise TinyError(
+            f"this project was set up by tiny-trellis {config['version']}, which is "
+            f"newer than this tt ({__version__}). Update tiny-trellis, or run init "
+            "--allow-downgrade."
+        )
     migration = _migration_plan(project, options.migrate)
     if migration is not None and not options.dry_run:
         require_clean_tree(project)
@@ -132,46 +326,111 @@ def plan_writes(project: Project, platforms: set, local: dict, read=read_optiona
     agents = project.root / "AGENTS.md"
     merged.append(Write(agents, apply_block(read(agents), _asset("agents-block.md"))))
     with_stop = bool(discover(project))
+    if platforms & {"codex", "antigravity", "generic"}:
+        owned += [
+            Write(project.root / path, text)
+            for path, text in agents_skills(with_codex_policy="codex" in platforms).items()
+        ]
     if "claude" in platforms:
         claude_md, import_line = _claude_md(project, read)
         settings = project.root / ".claude" / "settings.local.json"
         groups = claude_groups(local["interpreter"], with_stop)
         merged.append(Write(claude_md, with_import(read(claude_md), import_line)))
-        merged.append(Write(settings, merge_hooks(read(settings), groups,
-                                                  ".claude/settings.local.json")))
-        owned.append(Write(project.root / ".claude/agents/tiny_trellis_reviewer.md",
-                           _asset("reviewer.md")))
+        merged.append(
+            Write(settings, merge_hooks(read(settings), groups, ".claude/settings.local.json"))
+        )
+        owned.append(
+            Write(project.root / ".claude/agents/tiny_trellis_reviewer.md", _asset("reviewer.md"))
+        )
         owned += [Write(project.root / path, text) for path, text in claude_skills().items()]
     if "codex" in platforms:
         hooks = project.root / ".codex" / "hooks.json"
         groups = codex_groups(local["interpreter"], project.root, with_stop)
         merged.append(Write(hooks, merge_hooks(read(hooks), groups, ".codex/hooks.json")))
-        owned.append(Write(project.root / ".codex/agents/tiny_trellis_reviewer.toml",
-                           _asset("reviewer.toml")))
-        owned += [Write(project.root / path, text) for path, text in codex_skills().items()]
+        owned.append(
+            Write(project.root / ".codex/agents/tiny_trellis_reviewer.toml", _asset("reviewer.toml"))
+        )
+    if "antigravity" in platforms:
+        agy_hooks = project.root / ".agents" / "hooks.json"
+        spec = antigravity_spec(local["interpreter"], project.root, with_stop)
+        merged.append(Write(agy_hooks, merge_antigravity_hooks(read(agy_hooks), spec)))
     merged.append(Write(project.runtime / "local.json", json.dumps(local, indent=2) + "\n"))
     merged.append(_exclude_write(project, platforms))
     return owned, merged
 
 
 def _claude_md(project: Project, read) -> tuple:
-    """Where the AGENTS.md import goes, and the import line as seen from there. A project
-    CLAUDE.md at the root is used as it is; otherwise .claude/CLAUDE.md, which Claude Code
-    also reads as project instructions, so init adds nothing to the project root for it."""
+    """Where the AGENTS.md import goes, and the import line as seen from there."""
     root = project.root / "CLAUDE.md"
     if read(root) is not None:
         return root, IMPORT_LINE
     return project.root / ".claude" / "CLAUDE.md", NESTED_IMPORT_LINE
 
 
-def _platforms(config: dict | None, requested: set) -> set:
-    if config is None:
-        return set(requested) or set(PLATFORMS)
-    recorded = set(config["platforms"])
-    unknown = recorded - set(PLATFORMS)
-    if unknown:
-        raise TinyError(f".trellis/tiny/config.json lists unknown platforms: {sorted(unknown)}")
-    return recorded | set(requested)
+def _resolve_platforms(project: Project, config: dict | None, options: InitOptions) -> set:
+    if config is not None:
+        recorded = set(config["platforms"])
+        unknown = recorded - set(PLATFORMS)
+        if unknown:
+            raise TinyError(f".trellis/tiny/config.json lists unknown platforms: {sorted(unknown)}")
+        return recorded | set(options.platforms)
+    if options.platforms:
+        return set(options.platforms)
+    detected = detect_platforms(project.root)
+    if _is_interactive() and not options.yes and not options.dry_run:
+        return _prompt_platforms(detected)
+    return detected or {"claude", "codex"}
+
+
+def _prompt_platforms(detected: set) -> set:
+    default = detected or {"generic"}
+    default_names = ", ".join(platform_label(p, localized=True) for p in sorted(default))
+    print(
+        tr(
+            "Select target platform(s) (comma-separated numbers, or Enter for detected default):",
+            "请选择要启用的平台（输入逗号分隔的序号，直接回车使用自动检测项）：",
+        )
+    )
+    menu = (
+        ("1", "claude", tr("Claude Code (hooks + reviewer + .claude/skills)",
+                           "Claude Code（原生 Hook + 独立审查 + .claude/skills）")),
+        ("2", "codex", tr("Codex (hooks + reviewer + .agents/skills)",
+                          "Codex（原生 Hook + 独立审查 + .agents/skills）")),
+        ("3", "antigravity", tr("Antigravity (.agents/hooks.json + startup card + skills)",
+                                "Antigravity（原生 Hook + 启动状态卡片 + 技能）")),
+        ("4", "generic", tr("Generic base only (AGENTS.md + .agents/skills for Cursor/Windsurf/etc.)",
+                            "仅通用底座（AGENTS.md + .agents/skills，适用 Cursor/Windsurf 等）")),
+    )
+    for key, code, desc in menu:
+        mark = "*" if code in default else " "
+        print(f"  [{mark}] {key}) {desc}")
+    answer = _prompt_line(
+        tr(
+            f"Choice [default: {default_names}]: ",
+            f"选择 [默认：{default_names}]：",
+        )
+    ).lower()
+    if not answer:
+        return set(default)
+    if answer in ("all", "a"):
+        return set(NATIVE_PLATFORMS)
+    by_key = {key: code for key, code, _ in menu}
+    by_name = {code: code for _, code, _ in menu}
+    picked = set()
+    for token in answer.replace(" ", ",").split(","):
+        if not token:
+            continue
+        chosen = by_key.get(token) or by_name.get(token)
+        if chosen is None:
+            raise TinyError(
+                tr(
+                    "unknown platform selection: {token!r} (expected 1-4 or platform names)",
+                    "无法识别的平台选项：{token!r}（请输入 1-4 或平台名称）",
+                    token=token,
+                )
+            )
+        picked.add(chosen)
+    return picked or set(default)
 
 
 def _migration_plan(project: Project, migrate: bool) -> MigrationPlan | None:
@@ -184,28 +443,61 @@ def _migration_plan(project: Project, migrate: bool) -> MigrationPlan | None:
 
 
 def _confirm_migration() -> bool:
-    """Ask before migrating. Without a terminal there is no one to ask, so init stops.
-    On Windows the NUL device counts as a terminal; reading it gives EOF, a no."""
+    """Ask before migrating. Without a terminal there is no one to ask, so init stops."""
     if not sys.stdin.isatty():
-        raise TinyError("found an upstream Trellis installation, and migrating it needs a yes "
-                        "from a terminal. Run `init --migrate` to migrate without asking, or "
-                        "`init --dry-run` to preview it.")
+        raise TinyError(
+            "found an upstream Trellis installation, and migrating it needs a yes "
+            "from a terminal. Run `init --migrate` to migrate without asking, or "
+            "`init --dry-run` to preview it."
+        )
     try:
-        answer = input("Migrate from Trellis as listed above, then install tiny-trellis? [y/N] ")
+        answer = input(
+            tr(
+                "Migrate from Trellis as listed above, then install tiny-trellis? [y/N] ",
+                "是否按上述计划迁移上游 Trellis 并安装 tiny-trellis？[y/N] ",
+            )
+        )
     except EOFError:
-        print("\nNo answer was given; run `init --migrate` to migrate without asking.")
+        print(
+            tr(
+                "\nNo answer was given; run `init --migrate` to migrate without asking.",
+                "\n未收到确认输入；如需免交互迁移请运行 `init --migrate`。",
+            )
+        )
         return False
     return answer.strip().lower() in ("y", "yes")
 
 
+def _is_interactive() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _ask_yes_no(prompt: str, default: bool = True) -> bool:
+    try:
+        answer = input(prompt).strip().lower()
+    except EOFError:
+        return False
+    if not answer:
+        return default
+    return answer in ("y", "yes")
+
+
+def _prompt_line(prompt: str) -> str:
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
 def _exclude_write(project: Project, platforms: set) -> Write:
-    """Keep the machine-specific hook files out of Git through .git/info/exclude,
-    which is local to this clone and never committed."""
+    """Keep the machine-specific hook files out of Git through .git/info/exclude."""
     wanted = []
     if "claude" in platforms:
         wanted.append("/.claude/settings.local.json")
     if "codex" in platforms:
         wanted.append("/.codex/hooks.json")
+    if "antigravity" in platforms:
+        wanted.append("/.agents/hooks.json")
     relative = git(project.root, "rev-parse", "--git-path", "info/exclude").strip()
     path = Path(relative) if Path(relative).is_absolute() else project.root / relative
     existing = read_optional(path) or ""
@@ -234,8 +526,7 @@ def _runs_from_copy(project: Project) -> bool:
 
 
 def _copy_records(project: Project, manifest: dict) -> dict:
-    """Manifest entries of the ttlib copy init is running from. They are kept as recorded,
-    neither rehashed nor retired, so a hand edit to the copy still shows on the next upgrade."""
+    """Manifest entries of the ttlib copy init is running from."""
     if not _runs_from_copy(project):
         return {}
     prefix = project.relative(project.tool / "ttlib") + "/"
@@ -243,8 +534,6 @@ def _copy_records(project: Project, manifest: dict) -> dict:
 
 
 def _matches_baseline(project: Project) -> bool | None:
-    """Whether the tree held no unrecorded work before init; None before the first install.
-    Only then may the baseline move past init's own changes."""
     state = load_state(project)
     if "last_finish" not in state:
         return None
@@ -257,39 +546,94 @@ def _asset(name: str) -> str:
 
 def _report(plan: InitPlan, dry_run: bool) -> None:
     prefix = "would " if dry_run else ""
-    names = " and ".join("Claude Code" if p == "claude" else "Codex" for p in sorted(plan.platforms))
+    names = " and ".join(platform_label(p) for p in sorted(plan.platforms))
+    zh_names = "、".join(platform_label(p, localized=True) for p in sorted(plan.platforms))
     if plan.installed is None:
-        print(f"{prefix}install tiny-trellis {__version__} for {names}")
+        print(
+            tr(
+                f"{prefix}install tiny-trellis {__version__} for {names}",
+                f"{'将' if dry_run else ''}为 {zh_names} 安装 tiny-trellis {__version__}",
+            )
+        )
     elif plan.installed != __version__:
-        print(f"{prefix}upgrade tiny-trellis from {plan.installed} to {__version__} for {names}")
+        print(
+            tr(
+                f"{prefix}upgrade tiny-trellis from {plan.installed} to {__version__} for {names}",
+                f"{'将' if dry_run else ''}为 {zh_names} 将 tiny-trellis 从 {plan.installed} 升级到 {__version__}",
+            )
+        )
     for line in describe(plan.project, plan.migration) if plan.migration is not None else []:
         print(prefix + line)
     ownership = plan.ownership
     for relative in ownership.retired:
-        print(f"{prefix}retire {relative} (no longer used; moved into the backup)")
-    for label, paths in (("kept as you changed it", ownership.kept),
-                         ("not recreated because you deleted it", ownership.user_deleted),
-                         ("no longer used, but left because you changed it",
-                          ownership.retired_but_changed)):
+        print(
+            tr(
+                f"{prefix}retire {relative} (no longer used; moved into the backup)",
+                f"{'将' if dry_run else ''}退役 {relative}（不再使用，已移入备份目录）",
+            )
+        )
+    for label, zh_label, paths in (
+        ("kept as you changed it", "检测到手改，已按你的修改保留", ownership.kept),
+        ("not recreated because you deleted it", "因你已删除而不再重建", ownership.user_deleted),
+        (
+            "no longer used, but left because you changed it",
+            "新版本不再使用，但因你手改过而保留在原位",
+            ownership.retired_but_changed,
+        ),
+    ):
         for relative in paths:
-            print(f"note: {relative} {label}")
+            print(tr(f"note: {relative} {label}", f"提示：{relative} {zh_label}"))
     if not plan.writes and not ownership.retired and plan.migration is None:
-        print("Everything is already up to date.")
+        print(tr("Everything is already up to date.", "所有文件均已是最新状态。"))
     for write in plan.writes:
-        verb = "update" if plan.read(write.path) is not None else "create"
-        print(f"{prefix}{verb} {plan.project.relative(write.path)}")
+        exists = plan.read(write.path) is not None
+        rel = plan.project.relative(write.path)
+        verb = "update" if exists else "create"
+        zh_verb = "更新" if exists else "新建"
+        print(tr(f"{prefix}{verb} {rel}", f"{'将' if dry_run else ''}{zh_verb} {rel}"))
 
 
 def _print_next_steps(plan: InitPlan, backup: Path | None) -> None:
     project = plan.project
     if backup is not None:
-        print(f"Replaced and retired files were backed up in {project.relative(backup)}/.")
+        rel_backup = project.relative(backup)
+        print(
+            tr(
+                f"Replaced and retired files were backed up in {rel_backup}/.",
+                f"被替换与退役的文件已备份至 {rel_backup}/。",
+            )
+        )
     if plan.migration is not None:
-        print(f"Migrated from Trellis. What moved and what was removed is listed in "
-              f"{project.relative(plan.migration.archive)}/MIGRATION.md; review `git status` "
-              "and commit when it looks right.")
+        rel_archive = project.relative(plan.migration.archive)
+        print(
+            tr(
+                f"Migrated from Trellis. What moved and what was removed is listed in "
+                f"{rel_archive}/MIGRATION.md; review `git status` and commit when it looks right.",
+                f"已完成上游 Trellis 迁移。归档与移除明细见 {rel_archive}/MIGRATION.md；"
+                "请检查 `git status` 并在确认无误后提交。",
+            )
+        )
     if plan.writes or plan.ownership.retired:
-        print("Start a new agent session so the hooks, skills, and AGENTS.md block load.")
+        print(
+            tr(
+                "Start a new agent session so the hooks, skills, and AGENTS.md block load.",
+                "请新开一个 Agent 会话以加载最新的 Hook、技能与 AGENTS.md 受管块。",
+            )
+        )
+    if plan.installed is None:
+        print(
+            tr(
+                "Tip: run `tt status` anytime to inspect active tasks and unrecorded changes, "
+                "or start `/tt-bootstrap` in your agent to generate initial specs.",
+                "提示：随时可运行 `tt status` 查看任务与未归档改动；已有代码的项目可在会话中启动 "
+                "`/tt-bootstrap` 生成首批规范。",
+            )
+        )
     if "codex" in plan.platforms and plan.writes:
-        print("Codex skips new or changed hooks until you review and trust them: run /hooks "
-              "in Codex.")
+        print(
+            tr(
+                "Codex skips new or changed hooks until you review and trust them: run /hooks "
+                "in Codex.",
+                "Codex 会跳过新增或变更的 Hook，请在 Codex 中运行 /hooks 审查并信任后生效。",
+            )
+        )

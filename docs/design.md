@@ -395,7 +395,16 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 **升级后的基线。** 升级前工作区没有未记录的改动时，升级后重新记录基线，状态行不会把升级本身误报为未记录的工作；升级前已有未记录的工作时，基线不动，以免把这些工作藏起来。
 
-**验证。** 测试覆盖上表各行和添加平台的情况，以及启动脚本：在临时目录里执行 `tt install`，分别从 cmd 和 Git Bash 运行装好的 `tt`，确认它运行的是本仓库；已有别人的 `tt` 时拒绝覆盖，`tt uninstall` 只删自己的启动脚本。实测中发现，本会话的环境设置了 `NoDefaultCurrentDirectoryInExePath`，cmd 因此不在当前目录里找 `tt.cmd`，所以文档统一写作 `.	t install`。没有写入本机 PATH 上的真实目录。
+**验证。** 测试覆盖上表各行和添加平台的情况，以及启动脚本：在临时目录里执行 `tt install`，分别从 cmd 和 Git Bash 运行装好的 `tt`，确认它运行的是本仓库；已有别人的 `tt` 时拒绝覆盖，`tt uninstall` 只删自己的启动脚本。实测中发现，本会话的环境设置了 `NoDefaultCurrentDirectoryInExePath`，cmd 因此不在当前目录里找 `tt.cmd`，所以文档统一写作 `.\tt install`。没有写入本机 PATH 上的真实目录。
+
+### 7.9 平台分层、自包含安装与状态反馈（2026-12-01）
+
+针对新手上手时遇到的"装完删了下载目录就失效""换机克隆报 `.runtime` 缺失""缺乏可视化状态与查询命令"以及新平台适配问题，做出四项演进：
+
+- **双层平台架构（`generic` + 主力平台原生适配）。** 主流编码工具大多已支持读取 `AGENTS.md` 与 `.agents/skills/`。新增 `--generic` 通用底座（只写 `AGENTS.md`、`.agents/skills/` 与 `.trellis/`，不生成平台私有 Hook），并新增 `--antigravity` 原生支持（写入 `.agents/hooks.json`，由 `.git/info/exclude` 排除；`SessionStart` 通过 `injectSteps` 同时注入英文模型状态行与面向用户的 `metadata.user_markdown` 状态卡片，`Stop` 按 `decision: continue|allow` 与 `continuationActive` 防死循环协议运行）。`tt-review` 增加在无静态子代理文件平台上直接引用 `.trellis/tiny/ttlib/assets/reviewer.md` 派发只读子代理的说明。
+- **自包含全局安装与用户级 `PATH`。** `tt install` 默认把 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir` 或 `TT_HOME` 指定），删除或移动最初的 `git clone` 目录不再导致全局 `tt` 失效；在本仓库做自迭代开发时用 `tt install --dev` 直接链接源码目录。启动目录不在 `PATH` 中时，支持通过交互确认或 `--add-path` 写入用户级配置（Windows 写 `HKCU\Environment\Path`，POSIX 写用户 shell profile），绝不触碰系统级环境变量。
+- **新手引导与跨机 `.runtime/` 自愈。** 在交互终端首次运行无参数 `tt init` 时，自动检测本机已装平台供勾选确认，并在未初始化 Git、尚无首次提交或未设置 `git user.name` 时交互引导（脚本可用 `--yes` 免交互完成）。当已安装项目被克隆到另一台机器、缺少 `.trellis/tiny/.runtime/` 时，`status`、`check`、`task`、`finish` 自动探测解释器与 shell 生成 `local.json`，并以当前 `HEAD` 建立初始基线，不再报错中断；若本机缺少平台本地 Hook 文件则在 `tt status` 中给出补装提示。
+- **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；Antigravity 利用 `SessionStart` 内联渲染仅运行一次的状态卡片；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`（完全继承宿主会话）；面向人的 CLI 向导、卡片与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
 
 ## 8. 已确认的决策
 
@@ -414,6 +423,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 增加 `tt update`，作为仅用于已安装项目的 `tt init`（2026-11-23）。
 - 技能增至 8 个：`tt-clarify` 改名为 `tt-brainstorm`，`tt-task` 拆出 `tt-continue`，新增仅用户调用的 `tt-grillme`（2026-11-23）。
 - 安装方式参照上游 Trellis：`git clone` 后在仓库里运行 `tt install` 得到全局命令 `tt`，默认使用本机的 `python3`，不经过 pip；在项目里运行 `tt init`，已安装的项目再运行 `tt init` 即为升级（2026-11-19）。
+- 平台支持改为"通用底座（`generic`：`AGENTS.md` + `.agents/skills/`）+ 主力平台深度适配（Claude Code、Codex、Antigravity）"双层结构（2026-12-01）。
+- `tt install` 默认拷贝运行时到 `~/.tiny-trellis/` 并支持写入用户级 `PATH`，保留 `--dev` 供源码自迭代直接链接；`tt init` 增加交互平台选择与空仓库 Git 前置引导，换机缺失 `.runtime/` 时自动自愈（2026-12-01）。
+- 状态反馈采用"会话内关键节点单行汇报 + Antigravity 启动内联卡片 + CLI 看板（`status` / `task list` / `log`）"，不默认注入终端轮询式 `statusLine`；面向人的界面支持 `en`/`zh` 双语，面向模型的提示词保持英文且不改模型或推理强度（2026-12-01）。
 
 由最后一条推出、尚待确认的两点：
 

@@ -7,10 +7,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from .environment import detect_interpreter, detect_shell
 from .errors import TinyError
 
 TOOL_RELATIVE = Path(".trellis") / "tiny"
 SCRIPT_RELATIVE = TOOL_RELATIVE / "tt.py"
+CONFIG_NAME = "config.json"
 
 
 def git(root: Path, *args: str, stdin: str | None = None) -> str:
@@ -73,11 +75,23 @@ def open_installed(start: Path) -> Project:
 
 
 def load_local(project: Project) -> dict:
-    """Machine-specific settings written by init: interpreter and shell."""
+    """Machine-specific settings written by init: interpreter and shell.
+
+    If tiny-trellis is installed in the repository (`config.json` exists) but
+    `.runtime/local.json` is missing — for example on a fresh clone on another
+    machine — detect and write `local.json` automatically instead of failing.
+    """
     path = project.runtime / "local.json"
-    if not path.is_file():
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))
+    if not (project.tool / CONFIG_NAME).is_file():
         raise TinyError(f"{project.relative(path)} is missing; run init on this machine")
-    return json.loads(path.read_text(encoding="utf-8"))
+    local = {"interpreter": detect_interpreter(), "shell": detect_shell()}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(local, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+    return local
 
 
 def command_prefix(project: Project) -> str:

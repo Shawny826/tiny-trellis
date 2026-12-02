@@ -47,3 +47,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: dcbab6d (with uncommitted changes)
+
+## 2026-12-02 14:37
+- Reason: 实现双层平台架构（generic/claude/codex/antigravity）、自包含全局安装与用户级 PATH 配置、新手交互式 init 与跨机 .runtime 自愈、中英双语终端看板，并记录规范至 .trellis/spec/platforms-and-ux.md 与 .trellis/spec/index.md
+- Changed: .trellis/spec/index.md, .trellis/spec/platforms-and-ux.md, .trellis/tasks/2026-12-01-platform-install-and-status-ux-upgrade.md, README.md, docs/design.md, docs/zh/agents-block.zh.md, docs/zh/skills.zh.md, tests/support.py, tests/test_launcher.py, tests/test_migrate.py, tests/test_ux_and_platforms.py, tests/test_workflow.py, ttlib/assets/agents-block.md, ttlib/assets/skills/tt-record/SKILL.md, ttlib/assets/skills/tt-review/SKILL.md, ttlib/cli.py, ttlib/hookconfig.py, ttlib/i18n.py, ttlib/install.py, ttlib/journal.py, ttlib/launcher.py, ttlib/project.py, ttlib/skills.py, ttlib/snapshot.py, ttlib/state.py, ttlib/tasks.py, ttlib/turn.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: c1d18b9 (with uncommitted changes)

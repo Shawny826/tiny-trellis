@@ -7,10 +7,12 @@ manifest in .trellis/.template-hashes.json.
 import contextlib
 import io
 import json
+import os
 import unittest
 from unittest import mock
 
 from support import SOURCE_SCRIPT, RepoTestCase
+from ttlib.i18n import set_lang
 from ttlib.install import InitOptions, init
 
 CONTENT_FILES = {
@@ -261,10 +263,13 @@ class MigrateConfirmTest(MigrationTestCase):
     here has no terminal to answer from."""
 
     def init_answering(self, answer):
+        self.addCleanup(set_lang, None)
+        set_lang("en")
         terminal = mock.Mock()
         terminal.isatty.return_value = True
         reply = {"side_effect": answer} if answer is EOFError else {"return_value": answer}
-        with mock.patch("sys.stdin", terminal), mock.patch("builtins.input", **reply) as asked, \
+        with mock.patch.dict(os.environ, {"TT_DETECTED_PLATFORMS": ""}), \
+                mock.patch("sys.stdin", terminal), mock.patch("builtins.input", **reply) as asked, \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             code = init(self.root, InitOptions(set()))
         asked.assert_called_once()

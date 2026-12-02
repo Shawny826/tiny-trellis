@@ -1,10 +1,11 @@
 """The tiny-trellis skills, written for each platform from one source per skill.
 
 Each source SKILL.md has only `name` and `description` in its frontmatter, the
-fields both platforms read. Skills the user starts by hand are marked per platform:
+fields all platforms read. Skills the user starts by hand are marked per platform:
 Claude Code with `disable-model-invocation: true` in the frontmatter (its
 description then stays out of context), and Codex with
-`policy.allow_implicit_invocation: false` in agents/openai.yaml.
+`policy.allow_implicit_invocation: false` in agents/openai.yaml. Antigravity and
+the generic base read `.agents/skills/*/SKILL.md` directly.
 """
 from __future__ import annotations
 
@@ -34,15 +35,20 @@ def claude_skills() -> dict:
     return files
 
 
-def codex_skills() -> dict:
-    """Relative path -> content for .agents/skills/, the folder Codex reads skills from."""
+def agents_skills(with_codex_policy: bool = False) -> dict:
+    """Relative path -> content for .agents/skills/ (shared by Codex, Antigravity, and generic)."""
     files = {}
     for name in skill_names():
         folder = Path(".agents", "skills", name)
         files[folder / "SKILL.md"] = _source(name)
-        if name in USER_ONLY:
+        if with_codex_policy and name in USER_ONLY:
             files[folder / "agents" / "openai.yaml"] = CODEX_USER_ONLY_POLICY
     return files
+
+
+def codex_skills() -> dict:
+    """Relative path -> content for .agents/skills/ with Codex's user-only policy files."""
+    return agents_skills(with_codex_policy=True)
 
 
 def _source(name: str) -> str:
