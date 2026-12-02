@@ -55,3 +55,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: c1d18b9 (with uncommitted changes)
+
+## 2026-12-02 15:22
+- Reason: 统一仓库内项目命名为 tiny-trellis (tt)，更新 AGENTS.md、docs/design.md 与 README.md 标题
+- Changed: AGENTS.md, README.md, docs/design.md
+- Verify: none — docs-only naming update
+- Checks: no project checks registered
+- Review: self
+- Commit: 25e35b8 (with uncommitted changes)

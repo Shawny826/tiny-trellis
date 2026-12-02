@@ -1,6 +1,6 @@
-# Trellis 轻量版设计（工作名 tiny-trellis）
+# tiny-trellis (tt) 设计文档
 
-状态：设计草案，未实现。更新日期：2026-11-19。首批平台：Claude Code、Codex。实现语言：Python，仅用标准库。
+状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-02。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
 
 文中的命令名、文件名均为草案。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
 

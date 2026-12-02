@@ -1,4 +1,4 @@
-# tiny-trellis
+# tiny-trellis (tt)
 
 A lightweight project workflow for coding agents — with native integrations for **Claude Code**, **Codex**, and **Antigravity**, plus a universal `AGENTS.md` + `.agents/skills/` base for other tools (Cursor, Windsurf, OpenCode, etc.). The design rationale is in [`docs/design.md`](docs/design.md); Chinese reading copies of the managed block, the skills, and the reviewer are in [`docs/zh/`](docs/zh/).
 

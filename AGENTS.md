@@ -1,6 +1,6 @@
-# trellis-tiny
+# tiny-trellis (tt)
 
-This repository is trellis-tiny: a lightweight project workflow for Claude Code and Codex, written in Python with only the standard library. It replaced an earlier TypeScript implementation, the `tiny/` npm package, which has been removed.
+This repository is tiny-trellis (`tt`): a lightweight project workflow for Claude Code, Codex, Antigravity, and generic `AGENTS.md` coding agents, written in Python with only the standard library. It replaced an earlier TypeScript implementation, the `tiny/` npm package, which has been removed.
 
 ## Start here
 
