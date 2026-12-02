@@ -14,6 +14,6 @@ Specs say what is true now. The reasoning and the history stay findable, but out
 5. For a new rule file, add one line to `index.md`: `- [file](file) — what it covers and when it applies`.
 6. Name the files you changed in the `finish` reason.
 
-For a lesson from a fix, record the root cause and the check that would have caught it, not the story of the debugging. If a script could check it, suggest a project check to the user, and add one only if they agree.
+For a lesson from a fix, record the root cause and the check that would have caught it, not the story of the debugging. If a script could check it, suggest a project check in `.trellis/tiny/checks/` to the user, and add one only if they agree (following `.trellis/tiny/ttlib/checks.py`, then run `init` so the end-of-turn hook is registered).
 
 Don't record typo fixes, what the code already makes obvious, or ideas the user has not confirmed.

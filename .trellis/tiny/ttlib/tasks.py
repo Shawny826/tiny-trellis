@@ -3,15 +3,26 @@ from __future__ import annotations
 
 import datetime
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import TinyError
 from .files import read_exact, write_exact
+from .i18n import tr
 from .project import Project
 
 ACTIVE_LINE = "- Status: active"
 CLOSED_LINE = "- Status: closed"
 TEMPLATE = Path(__file__).parent / "assets" / "task.md"
+
+
+@dataclass(frozen=True)
+class TaskSummary:
+    path: Path
+    title: str
+    status: str
+    goal: str
+    next_step: str
 
 
 def new_task(project: Project, title: str, today: datetime.date) -> Path:
@@ -34,6 +45,49 @@ def active_tasks(project: Project) -> list:
     return [path for path in sorted(project.tasks.glob("*.md")) if _is_active(path)]
 
 
+def list_tasks(project: Project, include_closed: bool = False) -> list:
+    """Return TaskSummary records for tiny-trellis task Markdown files."""
+    if not project.tasks.is_dir():
+        return []
+    summaries = [_parse_summary(path) for path in sorted(project.tasks.glob("*.md"))]
+    if include_closed:
+        return summaries
+    return [item for item in summaries if item.status == "active"]
+
+
+def format_task_list(project: Project, include_closed: bool = False) -> str:
+    all_tasks = list_tasks(project, include_closed=True)
+    if not all_tasks:
+        return tr(
+            "No cross-session tasks in .trellis/tasks/.",
+            ".trellis/tasks/ 下暂无跨会话任务。",
+        )
+    shown = all_tasks if include_closed else [t for t in all_tasks if t.status == "active"]
+    closed_count = sum(1 for t in all_tasks if t.status != "active")
+    lines = []
+    if not shown:
+        lines.append(tr("No active tasks.", "当前没有进行中的跨会话任务。"))
+    for item in shown:
+        badge = (
+            tr("active", "进行中")
+            if item.status == "active"
+            else tr(item.status, "已关闭" if item.status == "closed" else item.status)
+        )
+        lines.append(f"- [{badge}] {project.relative(item.path)} — {item.title}")
+        if item.goal:
+            lines.append(tr(f"    Goal: {item.goal}", f"    目标：{item.goal}"))
+        if item.status == "active" and item.next_step:
+            lines.append(tr(f"    Next: {item.next_step}", f"    下一步：{item.next_step}"))
+    if not include_closed and closed_count:
+        lines.append(
+            tr(
+                f"({closed_count} closed task(s) hidden; pass --all to list them.)",
+                f"（另有 {closed_count} 个已关闭任务已折叠；加 --all 可查看全部。）",
+            )
+        )
+    return "\n".join(lines)
+
+
 def find_active(project: Project, name: str) -> Path:
     path = _task_path(project, name)
     if not _is_active(path):
@@ -53,6 +107,30 @@ def close_task(project: Project, name: str) -> Path:
     lines[index] = CLOSED_LINE + ending
     write_exact(path, "".join(lines))
     return path
+
+
+def _parse_summary(path: Path) -> TaskSummary:
+    lines = read_exact(path).splitlines()
+    title = path.stem
+    status = "unknown"
+    goal = ""
+    next_step = ""
+    in_next = False
+    for raw in lines:
+        stripped = raw.strip()
+        if stripped.startswith("# ") and title == path.stem:
+            title = stripped[2:].strip() or path.stem
+        elif stripped == ACTIVE_LINE:
+            status = "active"
+        elif stripped == CLOSED_LINE:
+            status = "closed"
+        elif stripped.startswith("- Goal:"):
+            goal = stripped[len("- Goal:"):].strip()
+        elif stripped.startswith("## "):
+            in_next = stripped == "## Next"
+        elif in_next and stripped and not next_step:
+            next_step = stripped.lstrip("-* ").strip()
+    return TaskSummary(path=path, title=title, status=status, goal=goal, next_step=next_step)
 
 
 def _task_path(project: Project, name: str) -> Path:

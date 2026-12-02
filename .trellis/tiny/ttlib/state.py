@@ -6,8 +6,8 @@ import os
 from pathlib import Path
 
 from .errors import TinyError
-from .project import Project
-from .snapshot import Snapshot, pin_baseline, snapshot_from_dict
+from .project import CONFIG_NAME, Project, load_local
+from .snapshot import Snapshot, head_snapshot, pin_baseline, snapshot_from_dict
 
 
 def _path(project: Project) -> Path:
@@ -31,10 +31,25 @@ def save_state(project: Project, state: dict) -> None:
 
 
 def load_baseline(project: Project, state: dict) -> Snapshot:
-    """The snapshot recorded by the last finish (or by init)."""
+    """The snapshot recorded by the last finish (or by init).
+
+    When an installed repository is cloned onto a new machine without `.runtime/`,
+    seed the baseline from `HEAD` so commands work immediately while still
+    reporting any uncommitted edits on that machine.
+    """
     if "last_finish" not in state:
-        raise TinyError("no baseline is recorded on this machine; run init")
+        if not (project.tool / CONFIG_NAME).is_file():
+            raise TinyError("no baseline is recorded on this machine; run init")
+        seeded = head_snapshot(project.root)
+        state.update(record_baseline(project, state, seeded))
+        return seeded
     return snapshot_from_dict(project.root, state["last_finish"])
+
+
+def ensure_runtime(project: Project) -> None:
+    """Ensure `.runtime/local.json` and `state.json` baseline exist on this machine."""
+    load_local(project)
+    load_baseline(project, load_state(project))
 
 
 def record_baseline(project: Project, state: dict, snapshot: Snapshot) -> dict:

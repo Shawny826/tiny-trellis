@@ -46,6 +46,12 @@ def snapshot_from_dict(root: Path, data: dict) -> Snapshot:
     return _build(root, data["commit"], dict(data["untracked"]))
 
 
+def head_snapshot(root: Path) -> Snapshot:
+    """Snapshot of the committed HEAD tree, used to seed a cloned repo's baseline."""
+    commit = git(root, "rev-parse", "HEAD").strip()
+    return _build(root, commit, {})
+
+
 def changed_files(base: Snapshot, current: Snapshot) -> list:
     """Paths whose content differs between two snapshots, including deletions."""
     paths = set(base.entries) | set(current.entries)

@@ -8,7 +8,7 @@ description: Get an independent review of a high-risk change (public interface, 
 A reviewer that has not seen how the change was made catches what the author's reasoning hides. Give it the result, not the reasoning.
 
 1. Make sure the change is complete and its verify command passes.
-2. Spawn the `tiny_trellis_reviewer` subagent with exactly three things:
+2. Spawn the `tiny_trellis_reviewer` subagent (or, on platforms without static agent files such as Antigravity, define/spawn a fresh read-only subagent with the instructions in `.trellis/tiny/ttlib/assets/reviewer.md`) with exactly three things:
    - Goal: one or two sentences.
    - Acceptance criteria: the list from the task file, or the one you stated to the user.
    - Change range: a commit range such as `abc123..HEAD`, or a file list. Say whether uncommitted changes are included.

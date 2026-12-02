@@ -1,4 +1,4 @@
-"""Hook entries for Claude Code (.claude/settings.local.json) and Codex (.codex/hooks.json).
+"""Hook entries for Claude Code, Codex, and Antigravity.
 
 Entries that run .trellis/tiny/tt.py belong to tiny-trellis and are replaced on
 every init; every other key and hook in those files is kept as it was.
@@ -13,6 +13,7 @@ from .project import SCRIPT_RELATIVE
 
 SESSION_SOURCES = "startup|resume|clear|compact|fork"
 MARKER = SCRIPT_RELATIVE.as_posix()
+ANTIGRAVITY_HOOK_NAME = "tiny-trellis"
 
 
 def claude_groups(interpreter: list, with_stop: bool) -> dict:
@@ -44,6 +45,27 @@ def codex_groups(interpreter: list, project_root: Path, with_stop: bool) -> dict
     return groups
 
 
+def antigravity_spec(interpreter: list, project_root: Path, with_stop: bool) -> dict:
+    """Named hook spec for Antigravity (.agents/hooks.json)."""
+    script = f'"{(project_root / SCRIPT_RELATIVE).as_posix()}"'
+
+    def handler(command: str, timeout: int | None = None) -> dict:
+        entry: dict = {
+            "type": "command",
+            "command": " ".join(
+                [*interpreter, script, command, "--hook", "--format", "antigravity"]
+            ),
+        }
+        if timeout is not None:
+            entry["timeout"] = timeout
+        return entry
+
+    spec: dict = {"SessionStart": [handler("status")]}
+    if with_stop:
+        spec["Stop"] = [handler("check", timeout=300)]
+    return spec
+
+
 def merge_hooks(existing: str | None, groups: dict, file_label: str) -> str:
     settings = _parse(existing, file_label)
     hooks = settings.get("hooks", {})
@@ -57,6 +79,15 @@ def merge_hooks(existing: str | None, groups: dict, file_label: str) -> str:
     for event, group in groups.items():
         merged[event] = [*merged.get(event, []), group]
     return json.dumps({**settings, "hooks": merged}, indent=2, ensure_ascii=False) + "\n"
+
+
+def merge_antigravity_hooks(existing: str | None, spec: dict,
+                            file_label: str = ".agents/hooks.json") -> str:
+    """Merge the `tiny-trellis` named hook into .agents/hooks.json, preserving other hooks."""
+    settings = _parse(existing, file_label)
+    updated = {key: value for key, value in settings.items() if key != ANTIGRAVITY_HOOK_NAME}
+    updated[ANTIGRAVITY_HOOK_NAME] = spec
+    return json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
 
 
 def _parse(existing: str | None, file_label: str) -> dict:
