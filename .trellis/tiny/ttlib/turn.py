@@ -67,36 +67,17 @@ def status_bar(project: Project) -> str:
     return " | ".join(parts)
 
 
-def status_card_markdown(project: Project) -> str:
-    """Localized inline banner shown to the user on Antigravity SessionStart."""
-    base = load_baseline(project, load_state(project))
-    current = take_snapshot(project.root)
-    tasks = active_tasks(project)
-    task_text = (
-        ", ".join(f"`{t.stem}`" for t in tasks)
-        if tasks
-        else tr("`none`", "`无`")
-    )
-    if current.key != base.key:
-        count = len(changed_files(base, current))
-        tree_text = tr(f"`{count} unrecorded file(s)`", f"`{count} 个文件未归档`")
-    else:
-        tree_text = tr("`clean`", "`已同步`")
-    checks_count = len(discover(project))
-    return tr(
-        f"**tiny-trellis** · Task: {task_text} · Tree: {tree_text} · Checks: `{checks_count}`",
-        f"**tiny-trellis** · 当前任务：{task_text} · 工作区：{tree_text} · 检查：`{checks_count} 项`",
-    )
-
-
 def status_hook_output(project: Project, hook_format: str = "default") -> str:
     if hook_format == "antigravity":
+        # Omit systemMessage.metadata (such as user_markdown): Antigravity's
+        # ScrubInternalFields panics on non-empty map<string, string> fields
+        # ("type mismatch: cannot convert string to message") and drops the
+        # entire SessionStart injection.
         payload = {
             "injectSteps": [
                 {
                     "systemMessage": {
                         "systemMessage": status_line(project),
-                        "metadata": {"user_markdown": status_card_markdown(project)},
                     }
                 }
             ]

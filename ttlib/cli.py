@@ -136,7 +136,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--verify", help="command that shows the change works")
     verify.add_argument("--no-verify", dest="no_verify", help="why nothing can be run")
     finish_parser.add_argument("--review", required=True, choices=("self", "independent"))
-    finish_parser.add_argument("--task", help="task file name, when more than one is active")
+    finish_parser.add_argument("--task", help="task file name (active or closed), when more than one task applies")
 
     task_parser = commands.add_parser(
         "task",
@@ -362,12 +362,15 @@ def _read_hook_input() -> dict:
 def _validate_hook_input(data: object) -> dict:
     if not isinstance(data, dict):
         raise TinyError("hook input on stdin must be a JSON object with a cwd field")
-    if "cwd" not in data:
-        workspaces = data.get("workspacePaths")
-        if isinstance(workspaces, list) and workspaces and isinstance(workspaces[0], str):
-            return {**data, "cwd": workspaces[0]}
-        raise TinyError("hook input on stdin must be a JSON object with a cwd field")
-    return data
+    cwd = data.get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        return data
+    workspaces = data.get("workspacePaths")
+    if isinstance(workspaces, list):
+        for workspace in workspaces:
+            if isinstance(workspace, str) and workspace.strip():
+                return {**data, "cwd": workspace}
+    raise TinyError("hook input on stdin must be a JSON object with a cwd field")
 
 
 def _hook_project(data: dict) -> Project:

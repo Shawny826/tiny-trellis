@@ -63,3 +63,27 @@
 - Checks: no project checks registered
 - Review: self
 - Commit: 25e35b8 (with uncommitted changes)
+
+## 2026-12-03 10:49
+- Reason: 修复 Antigravity SessionStart hook 因 systemMessage.metadata 触发 ScrubInternalFields panic 导致整条注入被丢弃的问题，加固空 cwd 回退到 workspacePaths，同步本仓库安装副本与文档，并记录规则至 .trellis/spec/platforms-and-ux.md 与 .trellis/spec/research/antigravity-session-start-metadata.md
+- Changed: .trellis/spec/platforms-and-ux.md, .trellis/spec/research/antigravity-session-start-metadata.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/cli.py, .trellis/tiny/ttlib/install.py, .trellis/tiny/ttlib/turn.py, docs/design.md, tests/test_ux_and_platforms.py, ttlib/cli.py, ttlib/install.py, ttlib/turn.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: self
+- Commit: 458a8cc (with uncommitted changes)
+
+## 2026-12-03 12:01
+- Reason: 新增模型与用户均可调用的 tt-finish 技能以统一承载小任务收尾与跨会话任务关闭/放弃流程，调整 tt-continue/tt-task/tt-review/受管块分工，修复多活跃任务关闭后 finish 误归属问题，并同步中文对照、设计文档、README、测试与本仓库安装副本
+- Changed: .agents/skills/tt-continue/SKILL.md, .agents/skills/tt-finish/SKILL.md, .agents/skills/tt-review/SKILL.md, .agents/skills/tt-task/SKILL.md, .claude/skills/tt-continue/SKILL.md, .claude/skills/tt-finish/SKILL.md, .claude/skills/tt-review/SKILL.md, .claude/skills/tt-task/SKILL.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/agents-block.md, .trellis/tiny/ttlib/assets/skills/tt-continue/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-finish/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-review/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-task/SKILL.md, .trellis/tiny/ttlib/cli.py, .trellis/tiny/ttlib/finish.py, .trellis/tiny/ttlib/tasks.py, AGENTS.md, README.md, docs/design.md, docs/zh/agents-block.zh.md, docs/zh/skills.zh.md, tests/test_skills.py, tests/test_workflow.py, ttlib/assets/agents-block.md, ttlib/assets/skills/tt-continue/SKILL.md, ttlib/assets/skills/tt-finish/SKILL.md, ttlib/assets/skills/tt-review/SKILL.md, ttlib/assets/skills/tt-task/SKILL.md, ttlib/cli.py, ttlib/finish.py, ttlib/tasks.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: 458a8cc (with uncommitted changes)
+
+## 2026-12-03 15:34
+- Reason: 新增仅用户调用的只读技能 tt-status，在会话内汇总 status、活跃任务 task list 与 log -n 3 看板，并同步受管块、中文对照、设计文档、README、测试与本仓库安装副本
+- Changed: .agents/skills/tt-status/SKILL.md, .agents/skills/tt-status/agents/openai.yaml, .claude/skills/tt-status/SKILL.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/agents-block.md, .trellis/tiny/ttlib/assets/skills/tt-status/SKILL.md, .trellis/tiny/ttlib/skills.py, AGENTS.md, README.md, docs/design.md, docs/zh/agents-block.zh.md, docs/zh/skills.zh.md, tests/test_skills.py, ttlib/assets/agents-block.md, ttlib/assets/skills/tt-status/SKILL.md, ttlib/skills.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Commit: 458a8cc (with uncommitted changes)

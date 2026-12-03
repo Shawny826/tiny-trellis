@@ -17,6 +17,6 @@ A reviewer that has not seen how the change was made catches what the author's r
    - Fix confirmed findings. Check judgment findings yourself, then fix them or tell the user why you did not.
    - "cannot review" means the input was incomplete. Supply what it names and dispatch again.
 4. If the review made you change code, rerun the verify command. Dispatch the reviewer again only after fixing a high finding.
-5. Run `finish ... --review independent`, and tell the user which findings you left unfixed and why.
+5. Finish with `--review independent` (using `tt-finish` when wrapping up or closing a task), and tell the user which findings you left unfixed and why.
 
 Where no subagent can be spawned, review the diff yourself against the same three inputs, tell the user it was a self-check, and use `--review self`.

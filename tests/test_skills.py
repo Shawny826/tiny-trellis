@@ -22,7 +22,10 @@ def frontmatter(text):
 class SkillSourceTest(unittest.TestCase):
     def test_every_source_names_itself_and_has_a_description(self):
         self.assertEqual(skill_names(), ["tt-bootstrap", "tt-brainstorm", "tt-continue", "tt-digest",
-                                         "tt-grillme", "tt-record", "tt-review", "tt-task"])
+                                         "tt-finish", "tt-grillme", "tt-record", "tt-review",
+                                         "tt-status", "tt-task"])
+        self.assertNotIn("tt-finish", USER_ONLY)
+        self.assertIn("tt-status", USER_ONLY)
         for name in skill_names():
             fields = frontmatter((ASSETS / "skills" / name / "SKILL.md").read_text("utf-8"))
             self.assertEqual(set(fields), {"name", "description"}, name)
@@ -61,6 +64,24 @@ class SkillInstallTest(RepoTestCase):
             self.assertEqual(policy.is_file(), name in USER_ONLY, name)
         policy_text = self.read(".agents/skills/tt-digest/agents/openai.yaml")
         self.assertIn("allow_implicit_invocation: false", policy_text)
+        status_policy = self.read(".agents/skills/tt-status/agents/openai.yaml")
+        self.assertIn("allow_implicit_invocation: false", status_policy)
+        self.assertFalse((self.root / ".claude").exists())
+
+    def test_antigravity_installs_all_skills_including_tt_finish_without_codex_policy(self):
+        self.install("--antigravity")
+        for name in skill_names():
+            source = (ASSETS / "skills" / name / "SKILL.md").read_text("utf-8")
+            self.assertEqual(self.read(f".agents/skills/{name}/SKILL.md"), source)
+            self.assertFalse((self.root / ".agents/skills" / name / "agents/openai.yaml").exists(), name)
+        self.assertFalse((self.root / ".claude").exists())
+
+    def test_generic_installs_all_skills_without_codex_policy(self):
+        self.install("--generic")
+        for name in skill_names():
+            source = (ASSETS / "skills" / name / "SKILL.md").read_text("utf-8")
+            self.assertEqual(self.read(f".agents/skills/{name}/SKILL.md"), source)
+            self.assertFalse((self.root / ".agents/skills" / name / "agents/openai.yaml").exists(), name)
         self.assertFalse((self.root / ".claude").exists())
 
 

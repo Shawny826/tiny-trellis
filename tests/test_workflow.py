@@ -134,6 +134,37 @@ class FinishTest(WorkflowTestCase):
         self.assert_ok(self.finish("--no-verify", "docs"))
         self.assertRegex(self.journal(), r"- Task: \.trellis/tasks/[\d-]+-linked\.md")
 
+    def test_closing_one_of_two_active_tasks_links_closed_task_not_other(self):
+        self.assert_ok(self.tt("task", "new", "Alpha"))
+        self.assert_ok(self.tt("task", "new", "Beta"))
+        alpha = next((self.root / ".trellis/tasks").glob("*-alpha.md"))
+        beta = next((self.root / ".trellis/tasks").glob("*-beta.md"))
+        self.assert_ok(self.finish("--no-verify", "create tasks"))
+
+        # Explicit --task accepts the just-closed task instead of rejecting it.
+        self.assert_ok(self.tt("task", "close", alpha.stem))
+        self.assert_ok(self.finish("--no-verify", "close alpha", "--task", alpha.name))
+        last_entry = self.journal().split("## ")[-1]
+        self.assertIn(f"- Task: .trellis/tasks/{alpha.name}", last_entry)
+        self.assertNotIn(f"- Task: .trellis/tasks/{beta.name}", last_entry)
+
+        # Even if --task is omitted after closing one task while another stays active,
+        # finish links the newly closed task rather than misattributing to the remaining active task.
+        self.assert_ok(self.tt("task", "new", "Gamma"))
+        gamma = next((self.root / ".trellis/tasks").glob("*-gamma.md"))
+        self.assert_ok(self.finish("--no-verify", "create gamma"))
+        self.assert_ok(self.tt("task", "close", gamma.stem))
+        self.assert_ok(self.finish("--no-verify", "close gamma"))
+        last_entry = self.journal().split("## ")[-1]
+        self.assertIn(f"- Task: .trellis/tasks/{gamma.name}", last_entry)
+        self.assertNotIn(f"- Task: .trellis/tasks/{beta.name}", last_entry)
+
+    def test_finish_rejects_non_task_file_passed_to_task_flag(self):
+        self.write(".trellis/tasks/notes.md", "# Just notes\n")
+        completed = self.finish("--no-verify", "notes", "--task", "notes.md")
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn("not a tiny-trellis task file", completed.stderr)
+
     def test_failing_check_blocks_finish(self):
         self.write(".trellis/tiny/checks/always_fail.py", "import sys\nprint('bad')\nsys.exit(1)\n")
         self.write("README.md", "x\n")

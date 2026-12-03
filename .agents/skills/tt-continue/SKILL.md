@@ -1,6 +1,6 @@
 ---
 name: tt-continue
-description: Resume, update, or close a cross-session task in .trellis/tasks/. Use when the status line names an active task, at the end of every turn that moved such a task forward, and when its acceptance criteria are all met.
+description: Resume or update a cross-session task in .trellis/tasks/. Use when the status line names an active task and at the end of every turn that moved such a task forward.
 ---
 
 # Continue a cross-session task
@@ -16,7 +16,7 @@ The task file is all a new session has, so it must be enough to continue the wor
 2. Run `finish` for the work verified in this turn, with `--task <file name>` when more than one task is active. If nothing is verified yet, leave it for a later turn; the status line will show those changes as unrecorded.
 
 ## Close
-When every acceptance criterion is met and verified, run `task close <file name>`, then `finish`. If the work is abandoned instead, write why under Decisions before closing.
+When every acceptance criterion is met and verified, or when the work is abandoned, use `tt-finish` to close the task and record the wrap-up.
 
 ## Sections
 - Goal and Acceptance criteria say what done means. Change them only with the user's agreement, and record the change under Decisions.

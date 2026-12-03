@@ -83,18 +83,32 @@ class AntigravityHookProtocolTest(RepoTestCase):
         body = json.dumps(payload if payload is not None else {"workspacePaths": [str(self.root)]})
         return self.tt(command, "--hook", "--format", "antigravity", stdin=body, env=env)
 
-    def test_session_start_returns_english_model_message_and_localized_user_card(self):
-        res_en = self.agy_hook("status", env={"TT_LANG": "en"})
-        self.assert_ok(res_en)
-        step_en = json.loads(res_en.stdout)["injectSteps"][0]["systemMessage"]
-        self.assertIn("run commands as `", step_en["systemMessage"])
-        self.assertIn("Task: `none`", step_en["metadata"]["user_markdown"])
+    def test_session_start_returns_english_system_message_without_metadata(self):
+        for lang in ("en", "zh"):
+            res = self.agy_hook("status", env={"TT_LANG": lang})
+            self.assert_ok(res)
+            step = json.loads(res.stdout)["injectSteps"][0]["systemMessage"]
+            self.assertIn("run commands as `", step["systemMessage"])
+            self.assertNotIn("metadata", step)
 
-        res_zh = self.agy_hook("status", env={"TT_LANG": "zh"})
-        self.assert_ok(res_zh)
-        step_zh = json.loads(res_zh.stdout)["injectSteps"][0]["systemMessage"]
-        self.assertIn("run commands as `", step_zh["systemMessage"])
-        self.assertIn("当前任务：`无`", step_zh["metadata"]["user_markdown"])
+    def test_empty_cwd_falls_back_to_workspace_paths(self):
+        with_empty_cwd = self.agy_hook(
+            "status",
+            payload={"cwd": "", "workspacePaths": [str(self.root)]},
+        )
+        self.assert_ok(with_empty_cwd)
+        step = json.loads(with_empty_cwd.stdout)["injectSteps"][0]["systemMessage"]
+        self.assertIn("run commands as `", step["systemMessage"])
+
+        with_blank_entries = self.agy_hook(
+            "status",
+            payload={"cwd": "   ", "workspacePaths": ["", str(self.root)]},
+        )
+        self.assert_ok(with_blank_entries)
+
+        no_valid_path = self.agy_hook("status", payload={"cwd": "", "workspacePaths": []})
+        self.assertEqual(no_valid_path.returncode, 1)
+        self.assertIn("cwd", no_valid_path.stderr)
 
     def test_stop_hook_blocks_once_and_allows_on_repeat_or_pass(self):
         check_src = (

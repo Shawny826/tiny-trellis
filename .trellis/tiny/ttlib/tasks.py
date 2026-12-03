@@ -95,6 +95,24 @@ def find_active(project: Project, name: str) -> Path:
     return path
 
 
+def find_task(project: Project, name: str) -> Path:
+    """Resolve an active or closed tiny-trellis task file in .trellis/tasks/."""
+    path = _task_path(project, name)
+    if not (_is_active(path) or _is_closed(path)):
+        raise TinyError(f"{project.relative(path)} is not a tiny-trellis task file")
+    return path
+
+
+def closed_tasks_in(project: Project, rel_paths: list) -> list:
+    """Return closed task files under .trellis/tasks/ present in rel_paths."""
+    closed = []
+    for rel in rel_paths:
+        path = project.root / rel
+        if path.parent == project.tasks and path.suffix == ".md" and path.is_file() and _is_closed(path):
+            closed.append(path)
+    return closed
+
+
 def close_task(project: Project, name: str) -> Path:
     path = find_active(project, name)
     text = read_exact(path)
@@ -143,6 +161,10 @@ def _task_path(project: Project, name: str) -> Path:
 
 def _is_active(path: Path) -> bool:
     return any(line.rstrip() == ACTIVE_LINE for line in read_exact(path).splitlines())
+
+
+def _is_closed(path: Path) -> bool:
+    return any(line.rstrip() == CLOSED_LINE for line in read_exact(path).splitlines())
 
 
 def _slug(title: str) -> str:

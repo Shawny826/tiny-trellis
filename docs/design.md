@@ -1,6 +1,6 @@
 # tiny-trellis (tt) 设计文档
 
-状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-02。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
+状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-03。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
 
 文中的命令名、文件名均为草案。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
 
@@ -233,8 +233,8 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 本机排除规则 | `.git/info/exclude` | 加入 `/.claude/settings.local.json` 和 `/.codex/hooks.json`；两者含本机路径，不进 Git |
 | 上游归档 | `.trellis/archive/upstream-<时间>/` | 仅迁移时创建：移走的上游文件、`MIGRATION.md`，以及让归档文件不被上级规则忽略的 `.gitignore` |
 | 旧任务索引 | `.trellis/spec/upstream-tasks.md` | 仅迁移时创建：每个上游任务一行，链接到它的 `prd.md` 或任务目录 |
-| 技能（Claude Code） | `.claude/skills/tt-*/SKILL.md` | 8 个技能；仅用户调用的三个在头部多一行 `disable-model-invocation: true` |
-| 技能（Codex） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；仅用户调用的三个另有 `agents/openai.yaml` |
+| 技能（Claude Code） | `.claude/skills/tt-*/SKILL.md` | 10 个技能；仅用户调用的四个在头部多一行 `disable-model-invocation: true` |
+| 技能（Codex） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；仅用户调用的四个另有 `agents/openai.yaml` |
 
 日志文件与上游 journal 文件的具体兼容方式待读上游源码后确定。
 
@@ -343,17 +343,21 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | `tt-brainstorm` | 需求里有只有用户能做的选择，或验收标准不清：一次问一个问题，写下目标和验收标准 | brainstorm | 模型自动调用 |
 | `tt-grillme` | 用户想在动手前把方案彻底推敲一遍：按决策树逐个分支追问，直到没有未决的分支 | 无（沿用常见的 grill-me 用法） | 仅用户调用 |
 | `tt-task` | 创建跨会话任务 | start | 模型自动调用 |
-| `tt-continue` | 跨会话任务的恢复、每轮更新和结束 | continue | 模型自动调用 |
+| `tt-continue` | 跨会话任务的恢复与每轮更新 | continue | 模型自动调用 |
+| `tt-finish` | 收尾已完成的改动，或关闭/放弃跨会话任务 | finish-work | 模型自动调用 |
 | `tt-review` | 高风险改动的独立审查：派发审查子代理，处理回复，没有子代理时退回自检 | check | 模型自动调用 |
 | `tt-record` | 用户确认的决定、修复得出的经验、规则被替换时，更新规范和索引 | update-spec、break-loop | 模型自动调用 |
 | `tt-digest` | 把迁移留下的旧任务和旧日志按主题整理成规范 | mini-trellis 的 session-insight | 仅用户调用 |
 | `tt-bootstrap` | 根据仓库写出第一批规范和索引 | spec-bootstrap | 仅用户调用 |
+| `tt-status` | 会话内只读查看工作流状态总览（活跃任务、未归档改动、最近 3 条收尾记录与 Hook 提示） | 无 | 仅用户调用 |
 
-不做成技能的上游步骤：before-dev（写代码前读规范）由受管块中的一句规则覆盖；finish-work 是必做步骤，留在受管块里由 CLI 强制执行，放进技能就要依赖模型记得去调用。
+不做成技能的上游步骤：before-dev（写代码前读规范）由受管块中的一句规则覆盖。`finish` 仍把必做的命令行规则留在受管块里，避免模型漏掉收尾；同时在 2026-12-03 补入 `tt-finish` 技能，统一承载收尾检查清单与任务关闭/放弃流程，并方便用户随时主动触发 `/tt-finish`。
 
 **安装方式。** 每个技能只有一份源文件，头部只写两个平台都读的 `name` 和 `description`。`init` 按平台写入：Claude Code 版本给仅用户调用的技能在头部加一行，Codex 版本原样写入，另给这些技能加 `agents/openai.yaml`。这样不会把一个平台的专用字段写给另一个平台。
 
 **技能改名与拆分（2026-11-23）。** 为延续上游的操作习惯，技能名向上游靠拢：`tt-clarify` 改名为 `tt-brainstorm`，正文不变；`tt-task` 只保留创建，恢复、每轮更新和结束移入 `tt-continue`，对应上游的 start 与 continue。另新增仅用户调用的 `tt-grillme`：`tt-brainstorm` 在剩下的问题不再影响结果时停止，`tt-grillme` 则沿决策树追问到没有未决分支为止，成本更高，所以不让模型自动调用，也避免模型在两个澄清技能之间选择。已安装的项目升级时，旧的 `tt-clarify` 目录按“本版本不再安装的文件”移入备份。改名后重新统计：受管块约 2,300 字符，5 个模型可自动调用的技能描述合计约 930 字符，8 个技能的正文合计约 11,700 字符。
+
+**新增 `tt-finish` 收尾技能与 `tt-status` 状态技能（2026-12-03）。** 早期为了不让收尾依赖模型想起调用技能，没有把 `finish-work` 做成技能，跨会话任务的关闭也并入了 `tt-continue`；但在实际使用中，用户缺少显式的 `/tt-finish` 入口主动结束当前工作或关闭/放弃任务，也缺少会话内直接查看进度的 `/tt-status` 入口。现新增模型与用户均可调用的 `tt-finish`，统一覆盖小任务收尾与跨会话任务关闭/放弃（核查未归档改动、确认是否需要 `tt-review`/`tt-record`、按验收情况关闭/放弃或记录阶段进展、执行 `finish`），`tt-continue` 的关闭步骤改为指向 `tt-finish`，`AGENTS.md` 受管块保留必做 `finish` 规则并区分“完成改动/关闭放弃用 `tt-finish`，跨会话中间步骤按 `tt-continue`”；同时修复多活跃任务下关闭其中一项后运行 `finish` 的归属问题（`finish --task` 允许指向已关闭任务，且未传 `--task` 时若本次改动仅关闭了一个任务则优先归属该任务，避免误归属到其他仍在进行的任务）。另新增仅用户调用（`USER_ONLY`）的只读技能 `tt-status`，依次运行 `status`、活跃任务的 `task list` 与 `log -n 3` 汇总当前进度而不改文件，在 Claude Code 不增加常驻上下文成本。更新后统计：受管块约 2,600 字符，6 个模型可自动调用的技能描述合计约 1,100 字符，10 个技能的正文合计约 13,900 字符。
 
 **常驻篇幅。** 受管块约 2,200 字符，4 个模型可自动调用的技能描述合计约 850 字符，合计约 3,040 字符，比原先受管块单独的约 3,660 字符少 17%，未计各平台列表本身的格式开销。省得不多，因为受管块要指明什么情况用哪个技能，而每个技能的描述也要写清触发条件。主要收益在于步骤正文只在用到时才加载：6 个技能的正文合计约 9,500 字符，若全部写进受管块，每个会话都要付这笔成本。
 
@@ -401,10 +405,10 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 针对新手上手时遇到的"装完删了下载目录就失效""换机克隆报 `.runtime` 缺失""缺乏可视化状态与查询命令"以及新平台适配问题，做出四项演进：
 
-- **双层平台架构（`generic` + 主力平台原生适配）。** 主流编码工具大多已支持读取 `AGENTS.md` 与 `.agents/skills/`。新增 `--generic` 通用底座（只写 `AGENTS.md`、`.agents/skills/` 与 `.trellis/`，不生成平台私有 Hook），并新增 `--antigravity` 原生支持（写入 `.agents/hooks.json`，由 `.git/info/exclude` 排除；`SessionStart` 通过 `injectSteps` 同时注入英文模型状态行与面向用户的 `metadata.user_markdown` 状态卡片，`Stop` 按 `decision: continue|allow` 与 `continuationActive` 防死循环协议运行）。`tt-review` 增加在无静态子代理文件平台上直接引用 `.trellis/tiny/ttlib/assets/reviewer.md` 派发只读子代理的说明。
+- **双层平台架构（`generic` + 主力平台原生适配）。** 主流编码工具大多已支持读取 `AGENTS.md` 与 `.agents/skills/`。新增 `--generic` 通用底座（只写 `AGENTS.md`、`.agents/skills/` 与 `.trellis/`，不生成平台私有 Hook），并新增 `--antigravity` 原生支持（写入 `.agents/hooks.json`，由 `.git/info/exclude` 排除；`SessionStart` 通过 `injectSteps` 注入英文模型状态行，`Stop` 按 `decision: continue|allow` 与 `continuationActive` 防死循环协议运行）。原计划同时在 `SessionStart` 中附加 `metadata.user_markdown` 渲染状态卡片，2026-12-03 实测确认 Antigravity 1.5.20 的 `utils.ScrubInternalFields` 遍历 `map<string, string>` 字段时会 panic（`type mismatch: cannot convert string to message`）并丢弃整条注入结果，因此改为不输出 `metadata`，仅注入 `systemMessage`。`tt-review` 增加在无静态子代理文件平台上直接引用 `.trellis/tiny/ttlib/assets/reviewer.md` 派发只读子代理的说明。
 - **自包含全局安装与用户级 `PATH`。** `tt install` 默认把 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir` 或 `TT_HOME` 指定），删除或移动最初的 `git clone` 目录不再导致全局 `tt` 失效；在本仓库做自迭代开发时用 `tt install --dev` 直接链接源码目录。启动目录不在 `PATH` 中时，支持通过交互确认或 `--add-path` 写入用户级配置（Windows 写 `HKCU\Environment\Path`，POSIX 写用户 shell profile），绝不触碰系统级环境变量。
 - **新手引导与跨机 `.runtime/` 自愈。** 在交互终端首次运行无参数 `tt init` 时，自动检测本机已装平台供勾选确认，并在未初始化 Git、尚无首次提交或未设置 `git user.name` 时交互引导（脚本可用 `--yes` 免交互完成）。当已安装项目被克隆到另一台机器、缺少 `.trellis/tiny/.runtime/` 时，`status`、`check`、`task`、`finish` 自动探测解释器与 shell 生成 `local.json`，并以当前 `HEAD` 建立初始基线，不再报错中断；若本机缺少平台本地 Hook 文件则在 `tt status` 中给出补装提示。
-- **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；Antigravity 利用 `SessionStart` 内联渲染仅运行一次的状态卡片；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`（完全继承宿主会话）；面向人的 CLI 向导、卡片与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
+- **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`（完全继承宿主会话）；面向人的 CLI 向导、状态栏与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
 
 ## 8. 已确认的决策
 
@@ -425,7 +429,8 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 安装方式参照上游 Trellis：`git clone` 后在仓库里运行 `tt install` 得到全局命令 `tt`，默认使用本机的 `python3`，不经过 pip；在项目里运行 `tt init`，已安装的项目再运行 `tt init` 即为升级（2026-11-19）。
 - 平台支持改为"通用底座（`generic`：`AGENTS.md` + `.agents/skills/`）+ 主力平台深度适配（Claude Code、Codex、Antigravity）"双层结构（2026-12-01）。
 - `tt install` 默认拷贝运行时到 `~/.tiny-trellis/` 并支持写入用户级 `PATH`，保留 `--dev` 供源码自迭代直接链接；`tt init` 增加交互平台选择与空仓库 Git 前置引导，换机缺失 `.runtime/` 时自动自愈（2026-12-01）。
-- 状态反馈采用"会话内关键节点单行汇报 + Antigravity 启动内联卡片 + CLI 看板（`status` / `task list` / `log`）"，不默认注入终端轮询式 `statusLine`；面向人的界面支持 `en`/`zh` 双语，面向模型的提示词保持英文且不改模型或推理强度（2026-12-01）。
+- 状态反馈采用"会话内关键节点单行汇报 + CLI 看板（`status` / `task list` / `log`）"，不默认注入终端轮询式 `statusLine`；Antigravity `SessionStart` 仅注入英文 `systemMessage` 且省略 `metadata`（规避 1.5.20 的 `ScrubInternalFields` panic）；面向人的界面支持 `en`/`zh` 双语，面向模型的提示词保持英文且不改模型或推理强度（2026-12-01；2026-12-03 修正 Antigravity `metadata` 约定）。
+- 技能增至 10 个：新增模型与用户均可调用的 `tt-finish`，统一承载小任务收尾与跨会话任务关闭/放弃流程，`tt-continue` 的关闭步骤改为指向 `tt-finish`，`AGENTS.md` 受管块保留必做 `finish` 规则并指向 `tt-finish`；另新增仅用户调用的只读技能 `tt-status`，在会话内汇总 `status`、活跃任务 `task list` 与 `log -n 3` 看板（2026-12-03）。
 
 由最后一条推出、尚待确认的两点：
 

@@ -12,7 +12,7 @@ from .journal import Entry, append_entry, render
 from .project import Project, developer_slug, git, load_local
 from .snapshot import Snapshot, changed_files, has_uncommitted, take_snapshot
 from .state import load_baseline, load_state, record_baseline
-from .tasks import active_tasks, find_active
+from .tasks import active_tasks, closed_tasks_in, find_task
 
 VERIFY_TIMEOUT_SECONDS = 1800
 FAILURE_TAIL_LINES = 40
@@ -51,7 +51,7 @@ def finish(project: Project, options: FinishOptions) -> int:
         verification=verification,
         checks=summarize(results),
         review=options.review,
-        task=_task_for(project, options.task),
+        task=_task_for(project, options.task, files),
         commit=_commit_line(project, current),
     )
     path = append_entry(project, developer, render(entry))
@@ -83,10 +83,17 @@ def _verify(project: Project, options: FinishOptions) -> str | None:
     return f"`{command}` — exit 0 — {last}"
 
 
-def _task_for(project: Project, name: str | None) -> str | None:
+def _task_for(project: Project, name: str | None, changed: list) -> str | None:
     if name is not None:
-        return project.relative(find_active(project, name))
+        return project.relative(find_task(project, name))
     tasks = active_tasks(project)
+    closed = closed_tasks_in(project, changed)
+    if closed:
+        changed_set = set(changed)
+        touched_active = [path for path in tasks if project.relative(path) in changed_set]
+        if len(closed) == 1 and not touched_active:
+            return project.relative(closed[0])
+        return None
     return project.relative(tasks[0]) if len(tasks) == 1 else None
 
 

@@ -64,7 +64,7 @@ What `init` writes:
 | `AGENTS.md` | The managed block (only the content between the markers is replaced) | Yes |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` import line (or `@AGENTS.md` in root `CLAUDE.md` if one already exists) | Yes |
 | `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (on Antigravity, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
-| `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The eight skills (`.claude/skills/` for Claude Code; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
+| `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The ten skills (`.claude/skills/` for Claude Code; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
 | `.claude/settings.local.json`, `.codex/hooks.json`, `.agents/hooks.json` | Platform hooks (contain machine-specific paths) | No, excluded via `.git/info/exclude` |
 
 ## Migrating from Trellis
@@ -107,12 +107,14 @@ The managed block in `AGENTS.md` keeps only the rules that always apply; detaile
 |---|---|---|
 | `tt-brainstorm` | Settling an ambiguous request one question at a time | The agent, or you |
 | `tt-task` | Creating a cross-session task | The agent, or you |
-| `tt-continue` | Resuming, updating, and closing a cross-session task | The agent, or you |
+| `tt-continue` | Resuming and updating a cross-session task | The agent, or you |
+| `tt-finish` | Wrapping up completed work or closing/abandoning a cross-session task | The agent, or you |
 | `tt-review` | Independent review of a high-risk change through a reviewer subagent | The agent, or you |
 | `tt-record` | Writing a confirmed decision or a lesson from a fix into `.trellis/spec/` | The agent, or you |
 | `tt-digest` | Distilling old tasks and journals into specs, one topic at a time | You only |
 | `tt-bootstrap` | Writing the first specs and the knowledge index from the repository | You only |
 | `tt-grillme` | Questioning a plan branch by branch until nothing is left open | You only |
+| `tt-status` | Read-only overview of active tasks, unrecorded changes, and recent finishes | You only |
 
 ## Project checks
 

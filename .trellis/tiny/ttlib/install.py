@@ -396,8 +396,8 @@ def _prompt_platforms(detected: set) -> set:
                            "Claude Code（原生 Hook + 独立审查 + .claude/skills）")),
         ("2", "codex", tr("Codex (hooks + reviewer + .agents/skills)",
                           "Codex（原生 Hook + 独立审查 + .agents/skills）")),
-        ("3", "antigravity", tr("Antigravity (.agents/hooks.json + startup card + skills)",
-                                "Antigravity（原生 Hook + 启动状态卡片 + 技能）")),
+        ("3", "antigravity", tr("Antigravity (.agents/hooks.json + .agents/skills)",
+                                "Antigravity（原生 Hook + .agents/skills）")),
         ("4", "generic", tr("Generic base only (AGENTS.md + .agents/skills for Cursor/Windsurf/etc.)",
                             "仅通用底座（AGENTS.md + .agents/skills，适用 Cursor/Windsurf 等）")),
     )
