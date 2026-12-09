@@ -54,7 +54,7 @@
   ".trellis/tiny/ttlib/i18n.py": "dfadcf5383c976fbd9aa6cd82d7fb91f3f7299e917d344a7bacfc74ea031838b",
   ".trellis/tiny/ttlib/install.py": "06a018e50af5eeaecea2f2b240a04f692d2ddf943c2b8ce3a2a58e7b39206bef",
   ".trellis/tiny/ttlib/journal.py": "a8fceb9e6f10e0d8c46289018b26c6c2ff0d47c6be563fca12f19ef1bdd0d2f2",
-  ".trellis/tiny/ttlib/launcher.py": "84163c78a802437fce9936907e9442d4bee7db23c62dcdf39a2ed6c2ef06ac7d",
+  ".trellis/tiny/ttlib/launcher.py": "164afd7d049b26acbb171e82e11dab586e91d6eb37a9091b77433523d3841e0c",
   ".trellis/tiny/ttlib/managed.py": "a7f37eddf90ede718d5003bd22c758c31a3bbdd7f69945906411154a20910546",
   ".trellis/tiny/ttlib/migrate.py": "b091a64a39a49b01aede9b20320686aa98a96463d0fc5e4470537249cbc23186",
   ".trellis/tiny/ttlib/ownership.py": "3673b094c794e96795f9c8ab69f702f0719704ad40a5508ab0a933b1cc0c3143",

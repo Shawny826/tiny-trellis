@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from support import SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase
+from support import SOURCE_PACKAGE, SOURCE_SCRIPT, RepoTestCase
 
 
 class InitTest(RepoTestCase):
@@ -16,7 +16,7 @@ class InitTest(RepoTestCase):
         self.assertTrue((self.root / ".trellis/tiny/tt.py").is_file())
         self.assertTrue((self.root / ".trellis/spec/index.md").is_file())
         self.assertEqual(self.read(".claude/agents/tiny_trellis_reviewer.md"),
-                         (SOURCE_ROOT / "ttlib/assets/reviewer.md").read_text(encoding="utf-8"))
+                         (SOURCE_PACKAGE / "assets/reviewer.md").read_text(encoding="utf-8"))
         self.assertTrue((self.root / ".codex/agents/tiny_trellis_reviewer.toml").is_file())
         local = json.loads(self.read(".trellis/tiny/.runtime/local.json"))
         self.assertTrue(local["interpreter"])

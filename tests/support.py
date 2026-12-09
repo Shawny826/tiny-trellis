@@ -12,8 +12,10 @@ import unittest
 from pathlib import Path
 
 SOURCE_ROOT = Path(__file__).resolve().parents[1]
-SOURCE_SCRIPT = SOURCE_ROOT / "tt.py"
-sys.path.insert(0, str(SOURCE_ROOT))
+SOURCE_DIR = SOURCE_ROOT / "src"
+SOURCE_SCRIPT = SOURCE_DIR / "tt.py"
+SOURCE_PACKAGE = SOURCE_DIR / "ttlib"
+sys.path.insert(0, str(SOURCE_DIR))
 
 
 def _make_writable_and_retry(function, path, _details):

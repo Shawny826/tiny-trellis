@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase, make_temp_dir, remove_temp_tree
+from support import SOURCE_PACKAGE, SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase, make_temp_dir, remove_temp_tree
 
 from ttlib.i18n import resolve_lang, set_lang
 from ttlib.install import InitOptions, _prompt_platforms, init
@@ -20,7 +20,7 @@ from ttlib.install import InitOptions, _prompt_platforms, init
 
 class Python39SyntaxTest(unittest.TestCase):
     def test_all_python_sources_parse_as_python_3_9(self):
-        files = [SOURCE_SCRIPT, *sorted((SOURCE_ROOT / "ttlib").rglob("*.py")),
+        files = [SOURCE_SCRIPT, *sorted(SOURCE_PACKAGE.rglob("*.py")),
                  *sorted((SOURCE_ROOT / "tests").rglob("*.py"))]
         for path in files:
             source = path.read_text(encoding="utf-8")

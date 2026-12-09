@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from support import SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase
+from support import SOURCE_PACKAGE, SOURCE_SCRIPT, RepoTestCase
 
 from ttlib import __version__
 from ttlib.ownership import digest
@@ -54,7 +54,9 @@ class FreshInstallTest(UpgradeTestCase):
     def test_project_entry_script_matches_the_source_one(self):
         self.assert_ok(self.init())
         self.assertEqual(self.read(".trellis/tiny/tt.py"),
-                         (SOURCE_ROOT / "tt.py").read_text(encoding="utf-8"))
+                         SOURCE_SCRIPT.read_text(encoding="utf-8"))
+        self.assertEqual(SOURCE_SCRIPT.read_text(encoding="utf-8"),
+                         (SOURCE_PACKAGE / "assets/tt.py").read_text(encoding="utf-8"))
 
     def test_a_platform_can_be_added_later(self):
         self.assert_ok(self.init("--claude"))

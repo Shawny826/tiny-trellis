@@ -1,6 +1,6 @@
 # Push and pull-request CI: run the tiny-trellis test suite on the oldest supported
 # Python and a current one, on Linux and Windows. Nothing is published; tiny-trellis
-# is installed from a git checkout with `./tt install`.
+# is installed from a git checkout with `./bin/tt install`.
 name: test
 
 on:

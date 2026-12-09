@@ -1,4 +1,4 @@
-"""`tt install` / `tt uninstall`, and the launchers at the top of the checkout."""
+"""`tt install` / `tt uninstall`, and the checkout launchers in `bin/`."""
 import contextlib
 import io
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import SOURCE_ROOT, SOURCE_SCRIPT, make_temp_dir, remove_temp_tree
+from support import SOURCE_PACKAGE, SOURCE_ROOT, SOURCE_SCRIPT, make_temp_dir, remove_temp_tree
 
 from ttlib import __version__
 from ttlib.launcher import MARKER, _add_posix_user_path
@@ -56,9 +56,10 @@ class LauncherTest(unittest.TestCase):
 
     def test_install_copies_runtime_into_home_and_survives_deleted_checkout(self):
         checkout = make_temp_dir()
-        shutil.copy2(SOURCE_SCRIPT, checkout / "tt.py")
-        shutil.copytree(SOURCE_ROOT / "ttlib", checkout / "ttlib")
-        self.assert_ok(self.tt("install", script=checkout / "tt.py"))
+        (checkout / "src").mkdir()
+        shutil.copy2(SOURCE_SCRIPT, checkout / "src" / "tt.py")
+        shutil.copytree(SOURCE_PACKAGE, checkout / "src" / "ttlib")
+        self.assert_ok(self.tt("install", script=checkout / "src" / "tt.py"))
         remove_temp_tree(checkout)
         self.assertFalse(checkout.exists())
 
@@ -209,22 +210,36 @@ class LauncherTest(unittest.TestCase):
 
 
 class CheckoutLauncherTest(unittest.TestCase):
-    """The launchers at the top of a fresh checkout, used before `tt install`."""
+    """The checkout launchers under `bin/`, used before `tt install`."""
 
     @unittest.skipUnless(WINDOWS, "tt.cmd is for Windows")
     def test_cmd_launcher_finds_python(self):
-        completed = run("cmd", "/c", ".\\tt.cmd", "--version", cwd=SOURCE_ROOT)
+        completed = run("cmd", "/c", ".\\bin\\tt.cmd", "--version", cwd=SOURCE_ROOT)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(completed.stdout.strip(), f"tiny-trellis {__version__}")
 
     @unittest.skipUnless(BASH, "bash is not installed")
     def test_shell_launcher_finds_python(self):
-        completed = run(BASH, "./tt", "--version", cwd=SOURCE_ROOT)
+        completed = run(BASH, "./bin/tt", "--version", cwd=SOURCE_ROOT)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(completed.stdout.strip(), f"tiny-trellis {__version__}")
 
     def test_cmd_launcher_uses_crlf(self):
-        self.assertNotIn(b"\n", (SOURCE_ROOT / "tt.cmd").read_bytes().replace(b"\r\n", b""))
+        raw = (SOURCE_ROOT / "bin" / "tt.cmd").read_bytes()
+        self.assertIn(b"\r\n", raw)
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+
+    def test_shell_launcher_uses_lf(self):
+        raw = (SOURCE_ROOT / "bin" / "tt").read_bytes()
+        self.assertNotIn(b"\r", raw)
+
+    @unittest.skipIf(WINDOWS, "POSIX executable bit is checked on POSIX hosts")
+    def test_shell_launcher_is_executable(self):
+        self.assertTrue(os.access(SOURCE_ROOT / "bin" / "tt", os.X_OK))
+
+    def test_root_has_no_cli_scripts(self):
+        for name in ("tt", "tt.cmd", "tt.py", "ttlib"):
+            self.assertFalse((SOURCE_ROOT / name).exists(), f"{name} should not exist at repo root")
 
 
 if __name__ == "__main__":

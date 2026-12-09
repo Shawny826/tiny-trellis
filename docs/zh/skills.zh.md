@@ -1,4 +1,4 @@
-<!-- 本文件是 10 个 tiny-trellis 技能的中文对照译文，仅供阅读，不会写入项目。英文原文在 ttlib/assets/skills/<名称>/SKILL.md；两者不一致时以英文原文为准。 -->
+<!-- 本文件是 10 个 tiny-trellis 技能的中文对照译文，仅供阅读，不会写入项目。英文原文在 src/ttlib/assets/skills/<名称>/SKILL.md；两者不一致时以英文原文为准。 -->
 
 # tiny-trellis 技能（中文对照）
 

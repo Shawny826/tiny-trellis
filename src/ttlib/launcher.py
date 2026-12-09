@@ -135,13 +135,14 @@ def _locate_checkout_source() -> tuple:
     if SOURCE_SCRIPT.is_file() and not (own_root / HOME_MARKER_FILE).is_file():
         return SOURCE_SCRIPT, PACKAGE_DIR
     cwd = Path.cwd().resolve()
-    cwd_script, cwd_pkg = cwd / "tt.py", cwd / "ttlib"
-    if (
-        cwd_script.is_file()
-        and (cwd_pkg / "__init__.py").is_file()
-        and not (cwd / HOME_MARKER_FILE).is_file()
-    ):
-        return cwd_script, cwd_pkg
+    for base in (cwd / "src", cwd):
+        candidate_script, candidate_pkg = base / "tt.py", base / "ttlib"
+        if (
+            candidate_script.is_file()
+            and (candidate_pkg / "__init__.py").is_file()
+            and not (base / HOME_MARKER_FILE).is_file()
+        ):
+            return candidate_script, candidate_pkg
     raise TinyError(
         tr(
             "run `tt install` from a tiny-trellis source checkout directory",

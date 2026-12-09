@@ -1,14 +1,9 @@
-# Trellis: append-only developer journals should merge cleanly across
-# parallel sessions/worktrees — each session only appends a new block, so
-# there is nothing to actually conflict on.
-#
-# Do NOT add a rule for workspace/*/index.md here — it is fully regenerated
-# every session, so a real conflict there is expected and safe to resolve by
-# picking either side (task state lives in task.json, not index.md). See
-# .trellis/spec/cli/backend/directory-structure.md for details.
-.trellis/workspace/*/journal-*.md merge=union
+# tiny-trellis: append-only developer journals should merge cleanly across
+# parallel sessions/worktrees — each session only appends a new block.
+.trellis/workspace/*/tiny-journal.md merge=union
 
-# tiny-trellis launchers: `tt` must keep LF so Git Bash, macOS, and Linux can run it,
-# even with core.autocrlf=true; `tt.cmd` keeps the CRLF that cmd.exe expects.
-/tt text eol=lf
-/tt.cmd text eol=crlf
+# tiny-trellis checkout launchers: `bin/tt` must keep LF so Git Bash, macOS,
+# and Linux can run it even with core.autocrlf=true; `bin/tt.cmd` keeps the
+# CRLF that cmd.exe expects.
+/bin/tt text eol=lf
+/bin/tt.cmd text eol=crlf

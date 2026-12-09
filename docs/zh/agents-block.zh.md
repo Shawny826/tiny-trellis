@@ -1,4 +1,4 @@
-<!-- 本文件是 ttlib/assets/agents-block.md 的中文对照译文，仅供阅读，不会写入项目。实际写入 AGENTS.md 的是英文原文；两者不一致时以英文原文为准。 -->
+<!-- 本文件是 src/ttlib/assets/agents-block.md 的中文对照译文，仅供阅读，不会写入项目。实际写入 AGENTS.md 的是英文原文；两者不一致时以英文原文为准。 -->
 
 <!-- tiny-trellis:begin — 由 tiny-trellis init 生成；这两个标记之间的修改会被覆盖 -->
 ## 项目工作流（tiny-trellis）

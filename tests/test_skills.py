@@ -2,11 +2,11 @@
 import re
 import unittest
 
-from support import SOURCE_ROOT, RepoTestCase
+from support import SOURCE_PACKAGE, RepoTestCase
 
 from ttlib.skills import USER_ONLY, skill_names
 
-ASSETS = SOURCE_ROOT / "ttlib" / "assets"
+ASSETS = SOURCE_PACKAGE / "assets"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 SKILL_MENTION = re.compile(r"`(tt-[a-z]+)`")
 CLAUDE_DESCRIPTION_LIMIT = 1536

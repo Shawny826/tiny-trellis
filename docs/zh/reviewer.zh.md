@@ -1,7 +1,7 @@
 <!-- 本文件是审查子代理定义的中文对照译文，仅供阅读，不会写入项目。两个平台的定义文件指令正文完全相同，这里只翻译一份；两者不一致时以英文原文为准。
 英文原文：
-- Claude Code：ttlib/assets/reviewer.md
-- Codex：ttlib/assets/reviewer.toml
+- Claude Code：src/ttlib/assets/reviewer.md
+- Codex：src/ttlib/assets/reviewer.toml
 -->
 
 # 审查子代理 tiny_trellis_reviewer（中文对照）

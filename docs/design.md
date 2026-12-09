@@ -1,6 +1,6 @@
 # tiny-trellis (tt) 设计文档
 
-状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-03。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
+状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-08。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
 
 文中的命令名、文件名均为草案。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
 
@@ -131,7 +131,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 <!-- tiny-trellis:end -->
 ```
 
-正文见 [ttlib/assets/agents-block.md](../ttlib/assets/agents-block.md)，中文对照见 [zh/agents-block.zh.md](zh/agents-block.zh.md)。草稿用英文，与全局提示词一致。操作步骤移入技能后，正文从约 3,660 字符缩减到约 2,200 字符，占 Codex 默认 32 KiB 合计上限的 7%。
+正文见 [src/ttlib/assets/agents-block.md](../src/ttlib/assets/agents-block.md)，中文对照见 [zh/agents-block.zh.md](zh/agents-block.zh.md)。草稿用英文，与全局提示词一致。操作步骤移入技能后，正文从约 3,660 字符缩减到约 2,200 字符，占 Codex 默认 32 KiB 合计上限的 7%。
 
 正文开头声明它只约束主会话。原因是 Claude Code 的自定义子代理也会加载它，但子代理没有启动 hook 的状态行，不加这句会误以为 hook 失效。
 
@@ -181,7 +181,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 主会话只交给审查子代理三样东西：任务目标、验收标准、改动范围（提交区间或文件列表）。不交实现过程，不交规范全文。子代理按自己加载的提示词和读到的规范审查，返回发现的问题。
 
-定义文件见 `ttlib/assets/reviewer.md` 和 `ttlib/assets/reviewer.toml`，两份的指令正文逐字相同，中文对照见 [zh/reviewer.zh.md](zh/reviewer.zh.md)。回复格式固定为四部分（结论、验收标准逐条、发现、未检查），每条发现标明"已确认"或"判断"，与日志区分事实和模型判断的原则一致。名称用下划线 `tiny_trellis_reviewer`，因为 Codex 文档的示例用下划线，连字符是否可用没有说明。
+定义文件见 `src/ttlib/assets/reviewer.md` 和 `src/ttlib/assets/reviewer.toml`，两份的指令正文逐字相同，中文对照见 [zh/reviewer.zh.md](zh/reviewer.zh.md)。回复格式固定为四部分（结论、验收标准逐条、发现、未检查），每条发现标明"已确认"或"判断"，与日志区分事实和模型判断的原则一致。名称用下划线 `tiny_trellis_reviewer`，因为 Codex 文档的示例用下划线，连字符是否可用没有说明。
 
 ## 6. 边界与误区
 
@@ -222,7 +222,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 知识索引 | `.trellis/spec/index.md` | 每个规范或调研文件一行说明；模型先读索引，再只读适用的文件 |
 | 任务 | `.trellis/tasks/<日期>-<名称>.md` | 仅跨会话任务才创建，单文件，由 `task new` 按模板生成 |
 | 日志 | `.trellis/workspace/<开发者>/tiny-journal.md` | 只追加，每次收尾一条；跨会话任务每个会话至少一条，并链接任务文件。开发者目录名取自 `git config user.name`，除字母、数字、点和连字符以外的字符换成连字符 |
-| 审查子代理 | `.claude/agents/tiny_trellis_reviewer.md`、`.codex/agents/tiny_trellis_reviewer.toml` | 由 `init` 写入；源文件在 `ttlib/assets/` |
+| 审查子代理 | `.claude/agents/tiny_trellis_reviewer.md`、`.codex/agents/tiny_trellis_reviewer.toml` | 由 `init` 写入；源文件在 `src/ttlib/assets/` |
 | 项目检查 | `.trellis/tiny/checks/` | 项目登记的检查脚本，可以没有 |
 | 工具脚本 | `.trellis/tiny/` | CLI 的项目副本，hook 调用的就是它，随仓库提交 |
 | 安装记录 | `.trellis/tiny/config.json` | 安装的版本和平台，随仓库提交；有它就表示已安装 |
@@ -373,15 +373,15 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 ### 7.8 安装与升级（2026-11-19）
 
-安装方式参照上游 Trellis，只是执行的任务管理逻辑不同。上游用 `npm install -g` 装全局命令，在项目里运行 `trellis init`，升级用 `trellis update`。tiny-trellis 的流程是 `git clone` 之后在仓库里运行 `./tt install`（cmd 和 PowerShell 中是 `.	t install`），得到全局命令 `tt`；安装和升级项目都可以用 `tt init`（升级也可以用别名 `tt update`，见下文），由项目里有没有 `.trellis/tiny/config.json` 决定走哪条路。
+安装方式参照上游 Trellis，只是执行的任务管理逻辑不同。上游用 `npm install -g` 装全局命令，在项目里运行 `trellis init`，升级用 `trellis update`。tiny-trellis 的流程是 `git clone` 之后在仓库里运行 `./bin/tt install`（cmd 和 PowerShell 中是 `.\bin\tt install`；2026-12-08 前位于仓库根目录 `./tt`），得到全局命令 `tt`；安装和升级项目都可以用 `tt init`（升级也可以用别名 `tt update`，见下文），由项目里有没有 `.trellis/tiny/config.json` 决定走哪条路。
 
 **`tt update` 别名（2026-11-23）。** 为延续上游 `trellis update` 的操作习惯，增加 `tt update`：参数与 `init` 相同（不含隐藏的 `--migrate`），执行同一套逻辑，但只用于已安装 tiny-trellis 的项目；在没有 `config.json` 的项目里报错并提示改用 `tt init`，不做全新安装，也不做上游迁移，这样 `update` 不会意外地往一个项目里装东西。
 
-**全局命令不经过 pip。** 仓库根目录自带两个启动脚本：`tt` 供 Git Bash、macOS、Linux 使用，`tt.cmd` 供 cmd 和 PowerShell 使用。它们按 `python3`、`python`、`py -3` 的顺序找第一个 Python 3.9+，这与 hook 选解释器的顺序一致；版本检查会筛掉 Windows 上只是应用商店占位程序的 `python3`。`tt install` 把两个小启动脚本写进 PATH 上的目录（Windows 上是解释器的 `Scripts` 目录，其他系统是 `~/.local/bin`），脚本里写死解释器和本仓库 `tt.py` 的绝对路径，所以 `git pull` 之后全局命令随之更新。不需要 pip，不联网，也不产生构建目录。启动脚本带有标记行，`tt install` 不会覆盖没有该标记的 `tt`，`tt uninstall` 只删除带标记的启动脚本。早先曾改用 pip 的可编辑安装，已换成这种方式并删除了 `pyproject.toml`。
+**全局命令不经过 pip。** 仓库 `bin/` 目录自带两个启动脚本：`bin/tt` 供 Git Bash、macOS、Linux 使用，`bin/tt.cmd` 供 cmd 和 PowerShell 使用（2026-12-08 从仓库根目录迁入 `bin/`，源码同步迁入 `src/`）。它们按 `python3`、`python`、`py -3` 的顺序找第一个 Python 3.9+，这与 hook 选解释器的顺序一致；版本检查会筛掉 Windows 上只是应用商店占位程序的 `python3`。`tt install` 把两个小启动脚本写进 PATH 上的目录（Windows 上是解释器的 `Scripts` 目录，其他系统是 `~/.local/bin`），脚本里写死解释器和 `tt.py` 的绝对路径（默认拷贝到 `~/.tiny-trellis/`，`--dev` 时指向本仓库 `src/tt.py`）。不需要 pip，不联网，也不产生构建目录。启动脚本带有标记行，`tt install` 不会覆盖没有该标记的 `tt`，`tt uninstall` 只删除带标记的启动脚本。早先曾改用 pip 的可编辑安装，已换成这种方式并删除了 `pyproject.toml`。
 
 **不自带也不自动安装 Python。** 找不到可用的 Python 时，启动脚本说明原因并给出 python.org 的下载地址后退出。自带 Python 要为每个平台各维护一份运行时，与轻量工具的定位不符；自动安装 Python 会改动本机软件，不应默默进行。是否提供"列出安装命令、经用户确认后执行"的选项，待定。
 
-**全局命令和项目副本。** 全局的 `tt` 只负责安装和升级，hook 调用的始终是项目里的 `.trellis/tiny/tt.py`。这与上游把脚本复制进 `.trellis/scripts/` 的做法一致：换一台机器，或者另一个项目停在旧版本，都不会互相影响。版本号只在 `ttlib/__init__.py` 中写一次。
+**全局命令和项目副本。** 全局的 `tt` 只负责安装和升级，hook 调用的始终是项目里的 `.trellis/tiny/tt.py`。这与上游把脚本复制进 `.trellis/scripts/` 的做法一致：换一台机器，或者另一个项目停在旧版本，都不会互相影响。版本号只在 `src/ttlib/__init__.py` 中写一次。
 
 | 情况 | 上游 `trellis update` | `tt init` |
 |---|---|---|
@@ -399,7 +399,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 **升级后的基线。** 升级前工作区没有未记录的改动时，升级后重新记录基线，状态行不会把升级本身误报为未记录的工作；升级前已有未记录的工作时，基线不动，以免把这些工作藏起来。
 
-**验证。** 测试覆盖上表各行和添加平台的情况，以及启动脚本：在临时目录里执行 `tt install`，分别从 cmd 和 Git Bash 运行装好的 `tt`，确认它运行的是本仓库；已有别人的 `tt` 时拒绝覆盖，`tt uninstall` 只删自己的启动脚本。实测中发现，本会话的环境设置了 `NoDefaultCurrentDirectoryInExePath`，cmd 因此不在当前目录里找 `tt.cmd`，所以文档统一写作 `.\tt install`。没有写入本机 PATH 上的真实目录。
+**验证。** 测试覆盖上表各行和添加平台的情况，以及启动脚本：在临时目录里执行 `tt install`，分别从 cmd 和 Git Bash 运行装好的 `tt`，确认它运行的是本仓库；已有别人的 `tt` 时拒绝覆盖，`tt uninstall` 只删自己的启动脚本。实测中发现，本会话的环境设置了 `NoDefaultCurrentDirectoryInExePath`，cmd 因此不在当前目录里找 `tt.cmd`，所以文档统一写作 `.\bin\tt install`（迁入 `bin/` 前为 `.\tt install`）。没有写入本机 PATH 上的真实目录。
 
 ### 7.9 平台分层、自包含安装与状态反馈（2026-12-01）
 
@@ -409,6 +409,13 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - **自包含全局安装与用户级 `PATH`。** `tt install` 默认把 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir` 或 `TT_HOME` 指定），删除或移动最初的 `git clone` 目录不再导致全局 `tt` 失效；在本仓库做自迭代开发时用 `tt install --dev` 直接链接源码目录。启动目录不在 `PATH` 中时，支持通过交互确认或 `--add-path` 写入用户级配置（Windows 写 `HKCU\Environment\Path`，POSIX 写用户 shell profile），绝不触碰系统级环境变量。
 - **新手引导与跨机 `.runtime/` 自愈。** 在交互终端首次运行无参数 `tt init` 时，自动检测本机已装平台供勾选确认，并在未初始化 Git、尚无首次提交或未设置 `git user.name` 时交互引导（脚本可用 `--yes` 免交互完成）。当已安装项目被克隆到另一台机器、缺少 `.trellis/tiny/.runtime/` 时，`status`、`check`、`task`、`finish` 自动探测解释器与 shell 生成 `local.json`，并以当前 `HEAD` 建立初始基线，不再报错中断；若本机缺少平台本地 Hook 文件则在 `tt status` 中给出补装提示。
 - **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`（完全继承宿主会话）；面向人的 CLI 向导、状态栏与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
+
+### 7.10 仓库目录重构与历史遗留清理（2026-12-08）
+
+随着仓库进入 Python 自迭代阶段，早期平铺在根目录的源码与脚本，以及迁移留下的 TypeScript / 上游 Trellis 历史文件造成了明显的目录噪音。整理方案分两层：
+
+- **源码与检出入口改为 `src/` + `bin/`**：`ttlib/` 与 `tt.py` 迁入 `src/`（`src/ttlib/`、`src/tt.py`，且单元测试强制 `src/tt.py` 与 `src/ttlib/assets/tt.py` 逐字一致），检出启动脚本迁入 `bin/tt`（LF、可执行位 `100755`）与 `bin/tt.cmd`（CRLF），由 `.gitattributes` 与测试守卫。`bin/tt*` 直接调用 `src/tt.py`，不设置 `PYTHONPATH`，避免污染 `finish --verify` 子进程环境。同时保持已安装项目内的 `.trellis/tiny/`（`tt.py` + `ttlib/`）和全局 `~/.tiny-trellis/` 的扁平运行时布局不变，确保完全向后兼容；`launcher.py` 从当前工作目录定位源码时优先查找 `cwd/src/` 并保留 `cwd/` 兼容回退。
+- **清理工作树中的 TS / 上游 Trellis 遗留**：从工作树移除 `.trellis/archive/upstream-20261119-173834/`、`.trellis/spec/{backend,frontend,guides,upstream-tasks.md}`、旧任务目录（`00-bootstrap-guidelines/`、`archive/2026-09/`）、旧日志索引（`workspace/index.md`、`rollbin/{index.md,journal-1.md}`）及 `.trellis/.gitignore`（历史记录仍保留在 Git 提交中），并清理 `.gitignore`、`.gitattributes` 和 `.codex/config.toml` 中的过期规则与上游注释。`ttlib/` 内部模块保持平铺，本仓库继续以标准 `tt init`/`tt update` 自举。
 
 ## 8. 已确认的决策
 
@@ -431,6 +438,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - `tt install` 默认拷贝运行时到 `~/.tiny-trellis/` 并支持写入用户级 `PATH`，保留 `--dev` 供源码自迭代直接链接；`tt init` 增加交互平台选择与空仓库 Git 前置引导，换机缺失 `.runtime/` 时自动自愈（2026-12-01）。
 - 状态反馈采用"会话内关键节点单行汇报 + CLI 看板（`status` / `task list` / `log`）"，不默认注入终端轮询式 `statusLine`；Antigravity `SessionStart` 仅注入英文 `systemMessage` 且省略 `metadata`（规避 1.5.20 的 `ScrubInternalFields` panic）；面向人的界面支持 `en`/`zh` 双语，面向模型的提示词保持英文且不改模型或推理强度（2026-12-01；2026-12-03 修正 Antigravity `metadata` 约定）。
 - 技能增至 10 个：新增模型与用户均可调用的 `tt-finish`，统一承载小任务收尾与跨会话任务关闭/放弃流程，`tt-continue` 的关闭步骤改为指向 `tt-finish`，`AGENTS.md` 受管块保留必做 `finish` 规则并指向 `tt-finish`；另新增仅用户调用的只读技能 `tt-status`，在会话内汇总 `status`、活跃任务 `task list` 与 `log -n 3` 看板（2026-12-03）。
+- 仓库顶层架构改为 `src/` + `bin/`（`src/ttlib/`、`src/tt.py`、`bin/tt`、`bin/tt.cmd`，根目录不再直放 CLI 脚本与源码包），保持 `.trellis/tiny/` 与 `~/.tiny-trellis/` 已安装运行时布局不变，并从本仓库工作树清理全部 TypeScript / 上游 Trellis 遗留文件与过期配置规则（2026-12-08）。
 
 由最后一条推出、尚待确认的两点：
 

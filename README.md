@@ -1,26 +1,73 @@
 # tiny-trellis (tt)
 
-A lightweight project workflow for coding agents — with native integrations for **Claude Code**, **Codex**, and **Antigravity**, plus a universal `AGENTS.md` + `.agents/skills/` base for other tools (Cursor, Windsurf, OpenCode, etc.). The design rationale is in [`docs/design.md`](docs/design.md); Chinese reading copies of the managed block, the skills, and the reviewer are in [`docs/zh/`](docs/zh/).
+English | [中文](README.zh.md)
 
-Requirements: Python 3.9 or newer (standard library only) and Git. On Windows, verification commands run in Git Bash; if Git Bash isn't installed, PowerShell 7 is used.
+A lightweight project workflow for coding agents — with native integrations for **Claude Code**, **Codex**, and **Antigravity**, plus a universal `AGENTS.md` + `.agents/skills/` base for other tools (Cursor, Windsurf, OpenCode, etc.). The design rationale is in [`docs/design.md`](docs/design.md); Chinese reading copies of the managed block, the skills, and the reviewer are in [`docs/zh/`](docs/zh/).
 
 Human-facing CLI prompts, dashboards, and status bars support English (`en`) and Chinese (`zh`), detected automatically from your OS locale or overridden with `--lang en|zh` or `TT_LANG`.
 
+## Requirements
+
+- **Python 3.9 or newer** (standard library only; no `pip` or network access needed after cloning)
+- **Git**
+- **Windows shell**: verification commands run in Git Bash; if Git Bash isn't installed, PowerShell 7 is used
+- **At least one supported agent**: Claude Code, Codex, Antigravity, or any tool that reads `AGENTS.md` and `.agents/skills/` (such as Cursor, Windsurf, or OpenCode)
+
+## Quick start
+
+### 1. Deploy `tt` on a new machine (once per machine)
+
+1. Clone this repository and run the launcher from the checkout:
+   - **macOS / Linux / Git Bash**:
+     ```bash
+     git clone <repository url> tiny-trellis
+     cd tiny-trellis
+     ./bin/tt install
+     ```
+   - **Windows (cmd / PowerShell)**:
+     ```powershell
+     git clone <repository url> tiny-trellis
+     cd tiny-trellis
+     .\bin\tt install
+     ```
+   If the launcher folder is not on `PATH` yet, confirm the prompt to add it to your user `PATH` (or pass `--add-path`).
+2. Open a **new terminal** and verify the installation:
+   ```bash
+   tt --version
+   ```
+   Because `tt install` copies the runtime into `~/.tiny-trellis/` by default, you can move or delete the cloned `tiny-trellis` folder afterwards.
+
+### 2. Set up a new project
+
+1. Go to the project root and run `tt init`:
+   ```bash
+   cd /path/to/your-project
+   tt init
+   ```
+   In an interactive terminal, `tt init` lets you pick target platforms and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet. For non-interactive setup, pass explicit flags such as `tt init --yes --claude --codex` (or `--antigravity`, `--generic`, `--all`).
+2. Commit the generated project files (`git add` and `git commit`). Machine-specific hook files are excluded automatically via `.git/info/exclude` and stay out of Git.
+3. Start a **new agent session** in the project. If you use Codex, run `/hooks` in Codex to review and trust the project hooks.
+4. Confirm that the session context includes the tiny-trellis status line:
+   ```text
+   tiny-trellis: run commands as `<prefix> .trellis/tiny/tt.py <command>`. ...
+   ```
+   If it is missing, run `tt status` in a terminal to check workflow state and see whether any local hook files are missing.
+
 ## Installing the `tt` command (once per machine)
 
-Clone tiny-trellis, then run its launcher from the checkout (no pip or network download required):
+Clone tiny-trellis, then run its launcher from the checkout (no `pip` or network download required):
 
 ```bash
 git clone <repository url> tiny-trellis
 cd tiny-trellis
-./tt install
+./bin/tt install
 ```
 
-In cmd or PowerShell, the last step is `.\tt install`.
+In cmd or PowerShell, the last step is `.\bin\tt install`.
 
 - By default, `tt install` copies `tt.py` and `ttlib/` into `~/.tiny-trellis/` (override with `--home-dir <folder>` or `TT_HOME`) and writes launchers into a folder on `PATH` (on Windows the interpreter's `Scripts` folder, elsewhere `~/.local/bin`, or `--bin-dir <folder>`). Deleting or moving the cloned folder afterwards does not break `tt`.
-- When working on tiny-trellis itself, pass `./tt install --dev` to link the launcher directly to your checkout so edits and `git pull` take effect immediately.
-- If the launcher folder is not on `PATH` yet, `tt install` offers to add it to your user `PATH` (`--add-path` to add without prompting, `--no-modify-path` to skip).
+- When working on tiny-trellis itself, pass `./bin/tt install --dev` (or `.\bin\tt install --dev`) to link the launcher directly to your checkout so edits and `git pull` take effect immediately.
+- If the launcher folder is not on `PATH` yet, `tt install` offers to add it to your user `PATH` (`--add-path` to add without prompting, `--no-modify-path` to skip). It only updates user-level `PATH` and never modifies system-wide environment variables.
 - It never overwrites a `tt` or home folder that it did not create. `tt uninstall` removes only its own launchers and runtime copy.
 - Pass `--python <path>` to `install` to pick a specific Python 3.9+ interpreter. If no Python 3.9+ is found, the launcher points to https://www.python.org/downloads/.
 
@@ -34,27 +81,29 @@ Run this from your project's root directory:
 tt init
 ```
 
-- In an interactive terminal, a fresh `tt init` detects installed platforms on your machine, lets you pick which ones to set up (`Claude Code`, `Codex`, `Antigravity`, or the `Generic` base), and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet.
-- Non-interactive flags: `--claude`, `--codex`, `--antigravity`, `--generic`, `--all` (all three native platforms), and `-y` / `--yes` (accept defaults without prompting).
-- Once it finishes, start a new agent session. In Codex, also review and trust the hooks with `/hooks` before they take effect.
-- Use `--dry-run` to list the changes without writing anything.
-- If the project has an upstream Trellis installation, `init` shows the migration plan and asks before going ahead. See "Migrating from Trellis" below.
+- **Interactive mode**: in an interactive terminal, a fresh `tt init` detects platforms installed on your machine or already present in the repo (`claude`, `codex`, `agy` on `PATH`, or existing `.claude/`, `.codex/`, `.agents/hooks.json`), lets you pick which ones to set up (pressing Enter accepts detected platforms, or `Generic` if none were detected; entering `all` selects all three native platforms), and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet.
+- **Non-interactive flags**: `--claude`, `--codex`, `--antigravity`, `--generic`, `--all` (all three native platforms), and `-y` / `--yes` (accept defaults without prompting, automatically running `git init`, setting `git user.name` from `USER`/`USERNAME` if unset, and creating an initial empty commit when needed). Without a terminal (or with `--yes`) and without platform flags, `tt init` selects detected platforms, or defaults to Claude Code and Codex if none are detected.
+- **Preview**: use `--dry-run` to list the changes without writing anything (requires an existing Git repository with at least one commit).
+- **Upstream Trellis**: if the project has an upstream Trellis installation, `init` shows the migration plan and asks before going ahead. See [Migrating from Trellis](#migrating-from-trellis) below.
 
-## Upgrading a project & multi-machine clones
+### After `tt init`
 
-Update tiny-trellis (`./tt install` from an updated checkout, or `git pull` when installed with `--dev`), then run in each project:
+Commit the generated project files (`.trellis/tiny/`, `.trellis/spec/index.md`, `AGENTS.md`, `.claude/CLAUDE.md`, agents, and skills), then start a **new agent session**:
 
-```bash
-tt update
+- **Claude Code**: hooks are written to `.claude/settings.local.json` and activate in the next session.
+- **Codex**: run `/hooks` inside Codex to review and trust `.codex/hooks.json` before hooks take effect.
+- **Antigravity**: hooks are written to `.agents/hooks.json` and activate in the next session.
+- **Generic** (Cursor, Windsurf, OpenCode, etc.): writes no platform hooks; the agent reads `AGENTS.md` and `.agents/skills/` and runs `.trellis/tiny/tt.py status` itself per the managed block.
+
+To confirm hooks are working, verify that a new session receives a status line like:
+
+```text
+tiny-trellis: run commands as `<prefix> .trellis/tiny/tt.py <command>`. No active task.
 ```
 
-(`tt init` does the same for an already installed project, and also adds platforms when passed flags such as `tt init --antigravity`.)
+If it does not appear, run `tt status` in a terminal — it shows the workflow dashboard and hints when local hook files are missing on this machine.
 
-- Owned files (`.trellis/tiny/` CLI copy, skills, reviewer agents) are tracked by content hash in `.trellis/tiny/manifest.json`. Unchanged files are upgraded and backed up in `.trellis/tiny/.backup-<time>/`; hand-edited files stop the upgrade unless `--force` (back up and overwrite) or `--keep` is given.
-- Deleted skill or agent files stay deleted; deleted tiny-trellis code is restored. Retired files from older versions move to the backup folder, and empty parent folders are cleaned up.
-- When you clone an installed project onto another machine without running `tt init` yet, `status`, `task`, `check`, and `finish` automatically recreate `.trellis/tiny/.runtime/` (seeding the baseline from `HEAD`); run `tt init` once on that machine to write local editor hooks.
-
-What `init` writes:
+### What `init` writes
 
 | Location | Contents | Committed |
 |---|---|---|
@@ -66,6 +115,35 @@ What `init` writes:
 | `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (on Antigravity, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
 | `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The ten skills (`.claude/skills/` for Claude Code; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
 | `.claude/settings.local.json`, `.codex/hooks.json`, `.agents/hooks.json` | Platform hooks (contain machine-specific paths) | No, excluded via `.git/info/exclude` |
+
+## Teammates and additional machines
+
+Because hook files contain machine-specific paths and stay out of Git, a teammate (or you on another machine) sets up an already initialized repository in three steps:
+
+1. Install `tt` on that machine once (`./bin/tt install` or `.\bin\tt install`; see [Installing the `tt` command](#installing-the-tt-command-once-per-machine)).
+2. Clone the project repository.
+3. Run `tt init` once in the project root to write local platform hooks for that machine (in Codex, also trust hooks with `/hooks`).
+
+Even before running `tt init` on a fresh clone, `status`, `task`, `check`, and `finish` automatically recreate `.trellis/tiny/.runtime/` (seeding the baseline from `HEAD`), though native editor hooks will not run until `tt init` writes them locally.
+
+## Upgrading a project
+
+Update tiny-trellis (`./bin/tt install` or `.\bin\tt install` from an updated checkout, or `git pull` when installed with `--dev`), then run in each project:
+
+```bash
+tt update
+```
+
+(`tt init` does the same for an already installed project, and also adds platforms when passed flags such as `tt init --antigravity`.)
+
+- Owned files (`.trellis/tiny/` CLI copy, skills, reviewer agents) are tracked by content hash in `.trellis/tiny/manifest.json`. Unchanged files are upgraded and backed up in `.trellis/tiny/.backup-<time>/`; hand-edited files stop the upgrade unless `--force` (back up and overwrite) or `--keep` is given.
+- Deleted skill or agent files stay deleted; deleted tiny-trellis code is restored. Retired files from older versions move to the backup folder, and empty parent folders are cleaned up.
+
+## Uninstalling
+
+To remove the global `tt` command from a machine, run `tt uninstall` (pass `--bin-dir`, `--home-dir`, or `--python` if you installed to custom locations). It removes only the launchers and runtime home (`~/.tiny-trellis/`) that `tt install` created and leaves all project files untouched.
+
+To remove tiny-trellis from a project, delete the files listed in [What `init` writes](#what-init-writes) and remove the managed block between `tiny-trellis:begin` and `tiny-trellis:end` in `AGENTS.md`.
 
 ## Migrating from Trellis
 

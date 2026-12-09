@@ -1,17 +1,8 @@
-# Upstream reference snapshot (read-only, not part of this repo)
-/Trellis/
-
 # Python
 **/__pycache__/
 **/*.pyc
 build/
 *.egg-info/
-
-# Trellis runtime state (session tickets, transient pointers)
-.trellis/.runtime/
-
-# Pre-tiny dogfood backup
-.backup-pre-tiny/
 
 # Atomic/conflict temp files
 *.tmp
