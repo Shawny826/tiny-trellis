@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-A lightweight project workflow for coding agents — with native integrations for **Claude Code**, **Codex**, and **Antigravity**, plus a universal `AGENTS.md` + `.agents/skills/` base for other tools (Cursor, Windsurf, OpenCode, etc.). The design rationale is in [`docs/design.md`](docs/design.md); Chinese reading copies of the managed block, the skills, and the reviewer are in [`docs/zh/`](docs/zh/).
+A lightweight project workflow for coding agents — with native integrations for **Claude Code**, **Codex**, **Antigravity**, and **DeepSeek Harness**, plus a universal `AGENTS.md` + `.agents/skills/` base for other tools (Cursor, Windsurf, OpenCode, etc.). The design rationale is in [`docs/design.md`](docs/design.md); Chinese reading copies of the managed block, the skills, and the reviewer are in [`docs/zh/`](docs/zh/).
 
 Human-facing CLI prompts, dashboards, and status bars support English (`en`) and Chinese (`zh`), detected automatically from your OS locale or overridden with `--lang en|zh` or `TT_LANG`.
 
@@ -11,7 +11,7 @@ Human-facing CLI prompts, dashboards, and status bars support English (`en`) and
 - **Python 3.9 or newer** (standard library only; no `pip` or network access needed after cloning)
 - **Git**
 - **Windows shell**: verification commands run in Git Bash; if Git Bash isn't installed, PowerShell 7 is used
-- **At least one supported agent**: Claude Code, Codex, Antigravity, or any tool that reads `AGENTS.md` and `.agents/skills/` (such as Cursor, Windsurf, or OpenCode)
+- **At least one supported agent**: Claude Code, Codex, Antigravity, DeepSeek Harness (`>=0.2.2-rc.5`), or any tool that reads `AGENTS.md` and `.agents/skills/` (such as Cursor, Windsurf, or OpenCode)
 
 ## Quick start
 
@@ -44,7 +44,7 @@ Human-facing CLI prompts, dashboards, and status bars support English (`en`) and
    cd /path/to/your-project
    tt init
    ```
-   In an interactive terminal, `tt init` lets you pick target platforms and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet. For non-interactive setup, pass explicit flags such as `tt init --yes --claude --codex` (or `--antigravity`, `--generic`, `--all`).
+   In an interactive terminal, `tt init` lets you pick target platforms and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet. For non-interactive setup, pass explicit flags such as `tt init --yes --claude --codex` (or `--antigravity`, `--dsh`, `--generic`, `--all`).
 2. Commit the generated project files (`git add` and `git commit`). Machine-specific hook files are excluded automatically via `.git/info/exclude` and stay out of Git.
 3. Start a **new agent session** in the project. If you use Codex, run `/hooks` in Codex to review and trust the project hooks.
 4. Confirm that the session context includes the tiny-trellis status line:
@@ -65,7 +65,7 @@ cd tiny-trellis
 
 In cmd or PowerShell, the last step is `.\bin\tt install`.
 
-- By default, `tt install` copies `tt.py` and `ttlib/` into `~/.tiny-trellis/` (override with `--home-dir <folder>` or `TT_HOME`) and writes launchers into a folder on `PATH` (on Windows the interpreter's `Scripts` folder, elsewhere `~/.local/bin`, or `--bin-dir <folder>`). Deleting or moving the cloned folder afterwards does not break `tt`.
+- By default, `tt install` copies `tt.py` and `ttlib/` into `~/.tiny-trellis/` (override with `--home-dir <folder>` or `TT_HOME`), mirrors the DeepSeek Harness plugin bundle to `~/.tiny-trellis/dsh-plugin/`, and writes launchers into a folder on `PATH` (on Windows the interpreter's `Scripts` folder, elsewhere `~/.local/bin`, or `--bin-dir <folder>`). Deleting or moving the cloned folder afterwards does not break `tt`.
 - When working on tiny-trellis itself, pass `./bin/tt install --dev` (or `.\bin\tt install --dev`) to link the launcher directly to your checkout so edits and `git pull` take effect immediately.
 - If the launcher folder is not on `PATH` yet, `tt install` offers to add it to your user `PATH` (`--add-path` to add without prompting, `--no-modify-path` to skip). It only updates user-level `PATH` and never modifies system-wide environment variables.
 - It never overwrites a `tt` or home folder that it did not create. `tt uninstall` removes only its own launchers and runtime copy.
@@ -81,8 +81,8 @@ Run this from your project's root directory:
 tt init
 ```
 
-- **Interactive mode**: in an interactive terminal, a fresh `tt init` detects platforms installed on your machine or already present in the repo (`claude`, `codex`, `agy` on `PATH`, or existing `.claude/`, `.codex/`, `.agents/hooks.json`), lets you pick which ones to set up (pressing Enter accepts detected platforms, or `Generic` if none were detected; entering `all` selects all three native platforms), and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet.
-- **Non-interactive flags**: `--claude`, `--codex`, `--antigravity`, `--generic`, `--all` (all three native platforms), and `-y` / `--yes` (accept defaults without prompting, automatically running `git init`, setting `git user.name` from `USER`/`USERNAME` if unset, and creating an initial empty commit when needed). Without a terminal (or with `--yes`) and without platform flags, `tt init` selects detected platforms, or defaults to Claude Code and Codex if none are detected.
+- **Interactive mode**: in an interactive terminal, a fresh `tt init` detects platforms installed on your machine or already present in the repo (`claude`, `codex`, `agy`, `dsh` on `PATH`, `$DSH_HOME/profiles`, or existing `.claude/`, `.codex/`, `.agents/hooks.json`, `.dsh/`), lets you pick which ones to set up (pressing Enter accepts detected platforms, or `Generic` if none were detected; entering `all` selects all four native platforms), and offers to run `git init`, set `git user.name`, and create an initial empty commit if the folder is not a ready Git repository yet.
+- **Non-interactive flags**: `--claude`, `--codex`, `--antigravity`, `--dsh`, `--generic`, `--all` (all four native platforms), and `-y` / `--yes` (accept defaults without prompting, automatically running `git init`, setting `git user.name` from `USER`/`USERNAME` if unset, and creating an initial empty commit when needed). Without a terminal (or with `--yes`) and without platform flags, `tt init` selects detected platforms, or defaults to Claude Code and Codex if none are detected.
 - **Preview**: use `--dry-run` to list the changes without writing anything (requires an existing Git repository with at least one commit).
 - **Upstream Trellis**: if the project has an upstream Trellis installation, `init` shows the migration plan and asks before going ahead. See [Migrating from Trellis](#migrating-from-trellis) below.
 
@@ -93,6 +93,7 @@ Commit the generated project files (`.trellis/tiny/`, `.trellis/spec/index.md`, 
 - **Claude Code**: hooks are written to `.claude/settings.local.json` and activate in the next session.
 - **Codex**: run `/hooks` inside Codex to review and trust `.codex/hooks.json` before hooks take effect.
 - **Antigravity**: hooks are written to `.agents/hooks.json` and activate in the next session.
+- **DeepSeek Harness (`>=0.2.2-rc.5`)**: skills are written to `.dsh/skills/` (outranking `.agents/skills/` with `disable-model-invocation: true` on user-only skills). Register the bundled Cordis plugin (`~/.tiny-trellis/dsh-plugin/`, or `src/ttlib/assets/dsh-plugin/` in `--dev`) once in DeepSeek Harness via **Plugins -> Add plugin** (Desktop/Web UI), `dsh plugin --profile web add <plugin-dir>` (CLI), or try without installing via `dsh web --patch <plugin-dir>/overlay.patch.yml`. `tt` never edits `$DSH_HOME` automatically; `tt status` reports whether the plugin is registered.
 - **Generic** (Cursor, Windsurf, OpenCode, etc.): writes no platform hooks; the agent reads `AGENTS.md` and `.agents/skills/` and runs `.trellis/tiny/tt.py status` itself per the managed block.
 
 To confirm hooks are working, verify that a new session receives a status line like:
@@ -112,9 +113,9 @@ If it does not appear, run `tt status` in a terminal — it shows the workflow d
 | `.trellis/spec/index.md` | Knowledge index template (only when the file doesn't exist) | Yes |
 | `AGENTS.md` | The managed block (only the content between the markers is replaced) | Yes |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` import line (or `@AGENTS.md` in root `CLAUDE.md` if one already exists) | Yes |
-| `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (on Antigravity, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
-| `.claude/skills/tt-*/`, `.agents/skills/tt-*/` | The ten skills (`.claude/skills/` for Claude Code; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
-| `.claude/settings.local.json`, `.codex/hooks.json`, `.agents/hooks.json` | Platform hooks (contain machine-specific paths) | No, excluded via `.git/info/exclude` |
+| `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (on Antigravity and DeepSeek Harness, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
+| `.claude/skills/tt-*/`, `.dsh/skills/tt-*/`, `.agents/skills/tt-*/` | The ten skills (`.claude/skills/` for Claude Code; `.dsh/skills/` for DeepSeek Harness; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
+| `.claude/settings.local.json`, `.codex/hooks.json`, `.agents/hooks.json` | Platform hooks (contain machine-specific paths; DeepSeek Harness uses the `@tiny-trellis/dsh-plugin` Cordis bundle installed in DSH instead) | No, excluded via `.git/info/exclude` |
 
 ## Teammates and additional machines
 

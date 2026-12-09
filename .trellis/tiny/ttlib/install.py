@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import __version__
 from .checks import discover
+from .dsh import dsh_home, dsh_next_steps, dsh_plugin_dir, dsh_plugin_status
 from .environment import detect_interpreter, detect_shell
 from .errors import TinyError
 from .files import read_exact, read_optional, write_exact
@@ -31,25 +32,27 @@ from .migrate import MigrationPlan, apply_migration, describe, plan_migration, r
 from .ownership import (OwnershipPlan, UpdateOptions, apply_owned, compare_versions, load_config,
                         load_manifest, plan_owned, write_records)
 from .project import Project, find_project, git
-from .skills import agents_skills, claude_skills
+from .skills import agents_skills, claude_skills, dsh_skills
 from .snapshot import take_snapshot
 from .state import load_baseline, load_state, record_baseline
 from .upstream import is_installed
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS = PACKAGE_DIR / "assets"
-NATIVE_PLATFORMS = ("claude", "codex", "antigravity")
+NATIVE_PLATFORMS = ("claude", "codex", "antigravity", "dsh")
 PLATFORMS = (*NATIVE_PLATFORMS, "generic")
 PLATFORM_LABELS = {
     "claude": "Claude Code",
     "codex": "Codex",
     "antigravity": "Antigravity",
+    "dsh": "DeepSeek Harness",
     "generic": "Generic",
 }
 PLATFORM_LABELS_ZH = {
     "claude": "Claude Code",
     "codex": "Codex",
     "antigravity": "Antigravity",
+    "dsh": "DeepSeek Harness",
     "generic": "通用底座 (AGENTS.md + .agents/skills)",
 }
 TOOL_GITIGNORE = ".runtime/\n.backup-*/\n__pycache__/\n"
@@ -147,6 +150,14 @@ def detect_platforms(root: Path) -> set:
         or (root / ".agents" / "hooks.json").exists()
     ):
         found.add("antigravity")
+    if (
+        shutil.which("dsh")
+        or os.environ.get("DSH_HOME", "").strip()
+        or os.environ.get("DSH_PROFILE", "").strip()
+        or (root / ".dsh").exists()
+        or (dsh_home() / "profiles").is_dir()
+    ):
+        found.add("dsh")
     return found
 
 
@@ -354,6 +365,8 @@ def plan_writes(project: Project, platforms: set, local: dict, read=read_optiona
         agy_hooks = project.root / ".agents" / "hooks.json"
         spec = antigravity_spec(local["interpreter"], project.root, with_stop)
         merged.append(Write(agy_hooks, merge_antigravity_hooks(read(agy_hooks), spec)))
+    if "dsh" in platforms:
+        owned += [Write(project.root / path, text) for path, text in dsh_skills().items()]
     merged.append(Write(project.runtime / "local.json", json.dumps(local, indent=2) + "\n"))
     merged.append(_exclude_write(project, platforms))
     return owned, merged
@@ -398,7 +411,9 @@ def _prompt_platforms(detected: set) -> set:
                           "Codex（原生 Hook + 独立审查 + .agents/skills）")),
         ("3", "antigravity", tr("Antigravity (.agents/hooks.json + .agents/skills)",
                                 "Antigravity（原生 Hook + .agents/skills）")),
-        ("4", "generic", tr("Generic base only (AGENTS.md + .agents/skills for Cursor/Windsurf/etc.)",
+        ("4", "dsh", tr("DeepSeek Harness (.dsh/skills + native Cordis plugin bundle)",
+                        "DeepSeek Harness（.dsh/skills + 原生 Cordis 插件包）")),
+        ("5", "generic", tr("Generic base only (AGENTS.md + .agents/skills for Cursor/Windsurf/etc.)",
                             "仅通用底座（AGENTS.md + .agents/skills，适用 Cursor/Windsurf 等）")),
     )
     for key, code, desc in menu:
@@ -424,8 +439,8 @@ def _prompt_platforms(detected: set) -> set:
         if chosen is None:
             raise TinyError(
                 tr(
-                    "unknown platform selection: {token!r} (expected 1-4 or platform names)",
-                    "无法识别的平台选项：{token!r}（请输入 1-4 或平台名称）",
+                    "unknown platform selection: {token!r} (expected 1-5 or platform names)",
+                    "无法识别的平台选项：{token!r}（请输入 1-5 或平台名称）",
                     token=token,
                 )
             )
@@ -637,3 +652,9 @@ def _print_next_steps(plan: InitPlan, backup: Path | None) -> None:
                 "Codex 会跳过新增或变更的 Hook，请在 Codex 中运行 /hooks 审查并信任后生效。",
             )
         )
+    if "dsh" in plan.platforms:
+        plugin_dir = dsh_plugin_dir(project)
+        status = dsh_plugin_status()
+        if not status.is_installed or plan.writes:
+            for line in dsh_next_steps(plugin_dir, status):
+                print(line)

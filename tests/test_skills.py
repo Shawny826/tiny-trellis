@@ -10,6 +10,7 @@ ASSETS = SOURCE_PACKAGE / "assets"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 SKILL_MENTION = re.compile(r"`(tt-[a-z]+)`")
 CLAUDE_DESCRIPTION_LIMIT = 1536
+DSH_DESCRIPTION_LIMIT = 500
 
 
 def frontmatter(text):
@@ -31,6 +32,7 @@ class SkillSourceTest(unittest.TestCase):
             self.assertEqual(set(fields), {"name", "description"}, name)
             self.assertEqual(fields["name"], name)
             self.assertLess(len(fields["description"]), CLAUDE_DESCRIPTION_LIMIT, name)
+            self.assertLess(len(fields["description"]), DSH_DESCRIPTION_LIMIT, name)
 
     def test_every_mentioned_skill_exists(self):
         texts = [(ASSETS / "agents-block.md").read_text("utf-8")]
@@ -83,6 +85,17 @@ class SkillInstallTest(RepoTestCase):
             self.assertEqual(self.read(f".agents/skills/{name}/SKILL.md"), source)
             self.assertFalse((self.root / ".agents/skills" / name / "agents/openai.yaml").exists(), name)
         self.assertFalse((self.root / ".claude").exists())
+
+    def test_dsh_marks_user_only_skills_under_dot_dsh(self):
+        self.install("--dsh")
+        for name in skill_names():
+            fields = frontmatter(self.read(f".dsh/skills/{name}/SKILL.md"))
+            if name in USER_ONLY:
+                self.assertEqual(fields.get("disable-model-invocation"), "true", name)
+            else:
+                self.assertNotIn("disable-model-invocation", fields, name)
+        self.assertFalse((self.root / ".claude").exists())
+        self.assertFalse((self.root / ".agents").exists())
 
 
 if __name__ == "__main__":

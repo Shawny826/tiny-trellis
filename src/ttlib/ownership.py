@@ -19,7 +19,13 @@ from .errors import TinyError
 from .files import read_optional, write_exact
 from .project import Project
 
-OPTIONAL_PREFIXES = (".claude/skills/", ".agents/skills/", ".claude/agents/", ".codex/agents/")
+OPTIONAL_PREFIXES = (
+    ".claude/skills/",
+    ".agents/skills/",
+    ".dsh/skills/",
+    ".claude/agents/",
+    ".codex/agents/",
+)
 BACKUP_PREFIX = ".backup-"
 
 

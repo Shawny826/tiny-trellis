@@ -104,3 +104,11 @@
 - Review: independent
 - Task: .trellis/tasks/2026-12-08-reorganize-repository-layout-and-clean-legacy-files.md
 - Commit: 699f691 (with uncommitted changes)
+
+## 2026-12-09 16:30
+- Reason: Add native DeepSeek Harness (dsh >= 0.2.2-rc.5) platform support and zero-dependency Cordis plugin bundle (@tiny-trellis/dsh-plugin)
+- Changed: .agents/skills/tt-review/SKILL.md, .claude/skills/tt-review/SKILL.md, .trellis/spec/platforms-and-ux.md, .trellis/spec/research/dsh-0.2.2-rc.5-adaptation.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/dsh-plugin/README.md, .trellis/tiny/ttlib/assets/dsh-plugin/cordis.patch.yml, .trellis/tiny/ttlib/assets/dsh-plugin/icon.svg, .trellis/tiny/ttlib/assets/dsh-plugin/index.js, .trellis/tiny/ttlib/assets/dsh-plugin/locale/en.json, .trellis/tiny/ttlib/assets/dsh-plugin/locale/zh.json, .trellis/tiny/ttlib/assets/dsh-plugin/overlay.patch.yml, .trellis/tiny/ttlib/assets/dsh-plugin/package.json, .trellis/tiny/ttlib/assets/skills/tt-review/SKILL.md, .trellis/tiny/ttlib/cli.py, .trellis/tiny/ttlib/dsh.py, .trellis/tiny/ttlib/install.py, .trellis/tiny/ttlib/launcher.py, .trellis/tiny/ttlib/ownership.py, .trellis/tiny/ttlib/skills.py, .trellis/tiny/ttlib/turn.py, AGENTS.md, README.md, README.zh.md, docs/design.md, docs/zh/skills.zh.md, src/ttlib/assets/dsh-plugin/README.md, src/ttlib/assets/dsh-plugin/cordis.patch.yml, src/ttlib/assets/dsh-plugin/icon.svg, src/ttlib/assets/dsh-plugin/index.js, src/ttlib/assets/dsh-plugin/locale/en.json, src/ttlib/assets/dsh-plugin/locale/zh.json, src/ttlib/assets/dsh-plugin/overlay.patch.yml, src/ttlib/assets/dsh-plugin/package.json, src/ttlib/assets/skills/tt-review/SKILL.md, src/ttlib/cli.py, src/ttlib/dsh.py, src/ttlib/install.py, src/ttlib/launcher.py, src/ttlib/ownership.py, src/ttlib/skills.py, src/ttlib/turn.py, tests/test_dsh.py, tests/test_skills.py, tests/test_ux_and_platforms.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK (skipped=1)
+- Checks: no project checks registered
+- Review: independent
+- Commit: 188689a (with uncommitted changes)

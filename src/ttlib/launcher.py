@@ -181,7 +181,21 @@ def _copy_runtime(home: Path, source_script: Path, source_pkg: Path) -> Path:
     for source in sorted(source_pkg.rglob("*")):
         if source.is_file() and "__pycache__" not in source.parts:
             write_exact(target_pkg / source.relative_to(source_pkg), read_exact(source))
+    _copy_dsh_plugin(home, source_pkg)
     return target_script
+
+
+def _copy_dsh_plugin(home: Path, source_pkg: Path) -> None:
+    """Mirror the DSH Cordis plugin bundle to `<home>/dsh-plugin/` for stable registration."""
+    source_plugin = source_pkg / "assets" / "dsh-plugin"
+    if not source_plugin.is_dir():
+        return
+    target_plugin = home / "dsh-plugin"
+    if target_plugin.exists():
+        shutil.rmtree(target_plugin)
+    for source in sorted(source_plugin.rglob("*")):
+        if source.is_file():
+            write_exact(target_plugin / source.relative_to(source_plugin), read_exact(source))
 
 
 def _remove_home_if_ours(home: Path) -> bool:

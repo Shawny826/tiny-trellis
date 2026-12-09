@@ -1,6 +1,6 @@
 # tiny-trellis (tt) 设计文档
 
-状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-08。支持平台：Claude Code、Codex、Antigravity 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
+状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-09。支持平台：Claude Code、Codex、Antigravity、DeepSeek Harness 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
 
 文中的命令名、文件名均为草案。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
 
@@ -417,6 +417,18 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - **源码与检出入口改为 `src/` + `bin/`**：`ttlib/` 与 `tt.py` 迁入 `src/`（`src/ttlib/`、`src/tt.py`，且单元测试强制 `src/tt.py` 与 `src/ttlib/assets/tt.py` 逐字一致），检出启动脚本迁入 `bin/tt`（LF、可执行位 `100755`）与 `bin/tt.cmd`（CRLF），由 `.gitattributes` 与测试守卫。`bin/tt*` 直接调用 `src/tt.py`，不设置 `PYTHONPATH`，避免污染 `finish --verify` 子进程环境。同时保持已安装项目内的 `.trellis/tiny/`（`tt.py` + `ttlib/`）和全局 `~/.tiny-trellis/` 的扁平运行时布局不变，确保完全向后兼容；`launcher.py` 从当前工作目录定位源码时优先查找 `cwd/src/` 并保留 `cwd/` 兼容回退。
 - **清理工作树中的 TS / 上游 Trellis 遗留**：从工作树移除 `.trellis/archive/upstream-20261119-173834/`、`.trellis/spec/{backend,frontend,guides,upstream-tasks.md}`、旧任务目录（`00-bootstrap-guidelines/`、`archive/2026-09/`）、旧日志索引（`workspace/index.md`、`rollbin/{index.md,journal-1.md}`）及 `.trellis/.gitignore`（历史记录仍保留在 Git 提交中），并清理 `.gitignore`、`.gitattributes` 和 `.codex/config.toml` 中的过期规则与上游注释。`ttlib/` 内部模块保持平铺，本仓库继续以标准 `tt init`/`tt update` 自举。
 
+### 7.11 DeepSeek Harness 0.2.2-rc.5 适配（2026-12-09）
+
+对照 `deepseek-ai/deepseek-harness` 标签 `dsh-v0.2.2-rc.5`（commit `9c2670d`）源码核实了其能力边界并落地 `--dsh` 原生适配：
+
+- **项目指令与技能**：DSH 默认挂载 `@deepseek-ai/dsh-agent-instructions`（读取项目根至 `cwd` 的 `AGENTS.md`，每条链 64 KiB 预算，压缩覆盖基线后于下次 `agent/pre-step` 自动重注入）及 `@deepseek-ai/dsh-skill-filesystem`（按 `<project>/.dsh/skills` rank 100 → `<project>/.agents/skills` rank 200 扫描，原生支持 `disable-model-invocation: true`，模型目录单条描述默认上限 500 字符）。因此 `tt init --dsh` 将 10 个技能写入 `.dsh/skills/tt-*/SKILL.md` 并为 4 个仅用户技能写入 `disable-model-invocation: true`（压过 `.agents/skills/` 且不污染 Codex/Antigravity），同时将 `.dsh/skills/` 加入 `OPTIONAL_PREFIXES` 保护用户手删。
+- **独立审查**：DSH `0.2.2-rc.5` 不加载静态 `.dsh/agents/*.md` 文件，但内置全新上下文的 `subagent`（`spawn`）委派工具；`tt-review` 同步说明在 DeepSeek Harness 上可按 `.trellis/tiny/ttlib/assets/reviewer.md` 直接派发只读子代理。
+- **为什么采用原生 Cordis 插件包而非 Hook 桥接**：`0.2.2-rc.5` 没有项目级 `.dsh/hooks.json` 自动发现机制；实验性的 `@deepseek-ai/dsh-hooks-claude-code` / `@deepseek-ai/dsh-hooks-codex` 已从 CLI 运行依赖中移除，仅支持单进程静态 `configPath`（多工作区 Web/Desktop 无法按会话切换）、`stop_hook_active` 恒为 `false`、不对压缩事件重触发且会对子代理触发。因此随 `tt` 提供零外部依赖的 ESM Cordis 插件包 `@tiny-trellis/dsh-plugin`（源码在 `src/ttlib/assets/dsh-plugin/`，`engines.dsh: ">=0.2.2-rc.5"`，含双语 `locale/{en,zh}.json`、`icon.svg`、`cordis.patch.yml` 及零安装试用 `overlay.patch.yml`）：
+  - `agent/created`：按会话 `ctx.workingDirectory.ensure` 向上定位 `.git` 与 `.trellis/tiny/tt.py`，对非 tiny-trellis 仓库与子代理（`header.origin === 'subagent'` 或 `delegationDepth > 0`）静默跳过；命中时执行 `tt.py status --hook` 并以 `notice` 形态（`summary ≤ 120` 字符）注入状态行。
+  - `agent/pre-step`：通过 `agent.session.deriveMessages()` 检查状态行是否被压缩覆盖，仅在被覆盖时以 `source: "compact"` 补注一次，并保留 `startsRequestSeries` 等下游决策字段。
+  - `agent/turn-stopping`：仅当 `.trellis/tiny/checks/` 存在有效检查脚本时运行 `tt.py check --hook`，按 `(agent.id, turn)` 维护真实 `stop_hook_active`，退出码 `2` 时通过 `agent.steer` 拦停并反馈原因，重复未修或检查损坏时按防死循环规则放行并记告警。
+- **非侵入式注册与只读检测**：`tt install` 将插件包同步镜像到 `~/.tiny-trellis/dsh-plugin/`（`--dev` 直接使用源码目录），`tt init --dsh` 绝不静默改写 `$DSH_HOME/cordis.patch.yml` 或与运行中的 Desktop 争抢 profile 写锁；改为通过 `src/ttlib/dsh.py` 只读检测 `$DSH_HOME/cordis.patch.yml` 与 `$DSH_HOME/profiles/*/package.json` 的启用状态，未挂载时在 `tt init --dsh` 与 `tt status` 中输出 Desktop/Web UI（`Plugins -> Add plugin`）、CLI（`dsh plugin --profile web add`）及 `--patch` 试用指引。
+
 ## 8. 已确认的决策
 
 - 首要削减上下文成本；知识记忆是必须保留的核心。
@@ -439,6 +451,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 状态反馈采用"会话内关键节点单行汇报 + CLI 看板（`status` / `task list` / `log`）"，不默认注入终端轮询式 `statusLine`；Antigravity `SessionStart` 仅注入英文 `systemMessage` 且省略 `metadata`（规避 1.5.20 的 `ScrubInternalFields` panic）；面向人的界面支持 `en`/`zh` 双语，面向模型的提示词保持英文且不改模型或推理强度（2026-12-01；2026-12-03 修正 Antigravity `metadata` 约定）。
 - 技能增至 10 个：新增模型与用户均可调用的 `tt-finish`，统一承载小任务收尾与跨会话任务关闭/放弃流程，`tt-continue` 的关闭步骤改为指向 `tt-finish`，`AGENTS.md` 受管块保留必做 `finish` 规则并指向 `tt-finish`；另新增仅用户调用的只读技能 `tt-status`，在会话内汇总 `status`、活跃任务 `task list` 与 `log -n 3` 看板（2026-12-03）。
 - 仓库顶层架构改为 `src/` + `bin/`（`src/ttlib/`、`src/tt.py`、`bin/tt`、`bin/tt.cmd`，根目录不再直放 CLI 脚本与源码包），保持 `.trellis/tiny/` 与 `~/.tiny-trellis/` 已安装运行时布局不变，并从本仓库工作树清理全部 TypeScript / 上游 Trellis 遗留文件与过期配置规则（2026-12-08）。
+- 新增 DeepSeek Harness（`--dsh`，基准版本 `0.2.2-rc.5`）原生支持：项目侧写入 `.dsh/skills/tt-*/SKILL.md`（仅用户技能带 `disable-model-invocation: true`，遵循 500 字符描述上限）；生命周期 Hook 通过零依赖 ESM Cordis 插件包 `@tiny-trellis/dsh-plugin` 实现按工作区动态触发 `SessionStart`（含压缩后恢复、跳过子代理）与 `Stop`（含 `stop_hook_active` 防死循环），`tt install` 镜像至 `~/.tiny-trellis/dsh-plugin/` 且不自动修改 `$DSH_HOME`，由 `tt init --dsh` / `tt status` 只读检测并给出注册指引（2026-12-09）。
 
 由最后一条推出、尚待确认的两点：
 
@@ -479,3 +492,4 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 上游 Trellis 的安装清单与卸载逻辑：mindfold-ai/Trellis 仓库 `packages/cli/src/utils/template-hash.ts`、`uninstall-scrubbers.ts`、`managed-removal.ts`、`configurators/shared.ts` 及 `templates/` 下的模板（2026-11-18 的 main 分支）
 - mini-trellis 的迁移指南、评测与工作原理文档：https://github.com/Tiger-zzZ/mini-trellis
 - Trellis：https://github.com/mindfold-ai/Trellis
+- DeepSeek Harness `0.2.2-rc.5` 源码：`deepseek-ai/deepseek-harness` 标签 `dsh-v0.2.2-rc.5`（commit `9c2670d`），核实了 `packages/skill/skill-filesystem`、`packages/context/agent-instructions`、`packages/core/agent`、`packages/core/agent-loop`、`packages/core/session`、`packages/boot/app-boot`、`packages/boot/plugin-manager`、`packages/experimental/hooks-{claude-code,codex}`、`packages/client/ui-chat` 及 `docs/subsystems/{skills,subagent,core,boot}.md`

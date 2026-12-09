@@ -171,6 +171,7 @@ def _add_setup_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--claude", action="store_true", help="set up Claude Code")
     parser.add_argument("--codex", action="store_true", help="set up Codex")
     parser.add_argument("--antigravity", action="store_true", help="set up Antigravity")
+    parser.add_argument("--dsh", action="store_true", help="set up DeepSeek Harness (dsh)")
     parser.add_argument(
         "--generic",
         action="store_true",
@@ -180,7 +181,7 @@ def _add_setup_arguments(parser: argparse.ArgumentParser) -> None:
         "--all",
         dest="all_platforms",
         action="store_true",
-        help="set up Claude Code, Codex, and Antigravity",
+        help="set up Claude Code, Codex, Antigravity, and DeepSeek Harness",
     )
     parser.add_argument(
         "-y",

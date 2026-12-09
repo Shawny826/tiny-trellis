@@ -10,7 +10,7 @@
 | `tt-finish` | 模型自动调用，用户也可调用 | 描述 |
 | `tt-review` | 模型自动调用，用户也可调用 | 描述 |
 | `tt-record` | 模型自动调用，用户也可调用 | 描述 |
-| `tt-status` | 仅用户调用 | Claude Code 中不常驻；Codex 中是否仍列出描述，文档未说明 |
+| `tt-status` | 仅用户调用 | Claude Code 与 DeepSeek Harness 中不常驻；Codex 中是否仍列出描述，文档未说明 |
 | `tt-digest` | 仅用户调用 | 同上 |
 | `tt-bootstrap` | 仅用户调用 | 同上 |
 | `tt-grillme` | 仅用户调用 | 同上 |
@@ -113,7 +113,7 @@
 一个没看过改动过程的审查者，能发现作者的思路所掩盖的问题。交给它结果，而不是推理。
 
 1. 确认改动已经完成，并且它的验证命令能通过。
-2. 派发 `tiny_trellis_reviewer` 子代理（在没有静态子代理定义文件的平台上，如 Antigravity，按 `.trellis/tiny/ttlib/assets/reviewer.md` 的指令定义或派发一个全新的只读子代理），只交给它三样东西：
+2. 派发 `tiny_trellis_reviewer` 子代理（在没有静态子代理定义文件的平台上，如 Antigravity 或 DeepSeek Harness，按 `.trellis/tiny/ttlib/assets/reviewer.md` 的指令定义或派发一个全新的只读子代理），只交给它三样东西：
    - 目标：一两句话。
    - 验收标准：任务文件里的那份，或者你向用户复述过的那份。
    - 改动范围：提交区间（例如 `abc123..HEAD`）或文件列表，并说明是否包括未提交的改动。

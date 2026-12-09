@@ -7,6 +7,7 @@ import sys
 
 from . import __version__
 from .checks import all_passed, describe_failures, discover, run_checks
+from .dsh import dsh_plugin_dir, dsh_plugin_status, dsh_status_hint
 from .files import read_optional
 from .hookconfig import ANTIGRAVITY_HOOK_NAME, MARKER
 from .i18n import tr
@@ -151,6 +152,8 @@ def format_status(project: Project) -> str:
                 f"提示：    本机尚未生成 {zh_missing} 的本地 Hook，运行 `tt init` 即可补齐。",
             )
         )
+    if "dsh" in platforms and not dsh_plugin_status().is_installed:
+        lines.append(dsh_status_hint(dsh_plugin_dir(project)))
     return "\n".join(lines)
 
 

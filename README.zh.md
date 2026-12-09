@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-面向编程代理的轻量级项目工作流工具——为 **Claude Code**、**Codex** 和 **Antigravity** 提供原生集成，同时提供通用的 `AGENTS.md` + `.agents/skills/` 底座，适用于其他工具（Cursor、Windsurf、OpenCode 等）。设计说明见 [`docs/design.md`](docs/design.md)；受管块、技能与审查子代理的中文对照阅读版见 [`docs/zh/`](docs/zh/)。
+面向编程代理的轻量级项目工作流工具——为 **Claude Code**、**Codex**、**Antigravity** 和 **DeepSeek Harness** 提供原生集成，同时提供通用的 `AGENTS.md` + `.agents/skills/` 底座，适用于其他工具（Cursor、Windsurf、OpenCode 等）。设计说明见 [`docs/design.md`](docs/design.md)；受管块、技能与审查子代理的中文对照阅读版见 [`docs/zh/`](docs/zh/)。
 
 面向用户的 CLI 提示、状态看板和状态栏支持英文（`en`）和中文（`zh`），默认按系统语言自动识别，也可通过 `--lang en|zh` 或环境变量 `TT_LANG` 覆盖。
 
@@ -11,7 +11,7 @@
 - **Python 3.9 或更高版本**（仅使用标准库；克隆仓库后无需 `pip`，也不需要联网下载依赖）
 - **Git**
 - **Windows Shell**：验证命令默认在 Git Bash 中执行；未安装 Git Bash 时自动回退到 PowerShell 7
-- **至少一个受支持的编程代理**：Claude Code、Codex、Antigravity，或任何支持读取 `AGENTS.md` 和 `.agents/skills/` 的工具（如 Cursor、Windsurf、OpenCode）
+- **至少一个受支持的编程代理**：Claude Code、Codex、Antigravity、DeepSeek Harness（`>=0.2.2-rc.5`），或任何支持读取 `AGENTS.md` 和 `.agents/skills/` 的工具（如 Cursor、Windsurf、OpenCode）
 
 ## 快速开始
 
@@ -44,7 +44,7 @@
    cd /path/to/your-project
    tt init
    ```
-   在交互式终端中，`tt init` 会让你勾选目标平台；如果当前目录还不是就绪的 Git 仓库，也会引导执行 `git init`、配置 `git user.name` 并创建一笔初始空提交。如需非交互初始化，可直接传参，例如 `tt init --yes --claude --codex`（或 `--antigravity`、`--generic`、`--all`）。
+   在交互式终端中，`tt init` 会让你勾选目标平台；如果当前目录还不是就绪的 Git 仓库，也会引导执行 `git init`、配置 `git user.name` 并创建一笔初始空提交。如需非交互初始化，可直接传参，例如 `tt init --yes --claude --codex`（或 `--antigravity`、`--dsh`、`--generic`、`--all`）。
 2. 提交生成的项目文件（`git add` 并 `git commit`）。包含本机路径的平台 Hook 文件会通过 `.git/info/exclude` 自动排除，不会进入 Git。
 3. 在项目中启动一个**新的代理会话**。如果使用 Codex，请先在 Codex 中运行 `/hooks` 审查并信任项目 Hook。
 4. 确认新会话的上下文开头出现 tiny-trellis 状态行：
@@ -65,7 +65,7 @@ cd tiny-trellis
 
 在 cmd 或 PowerShell 中，最后一步为 `.\bin\tt install`。
 
-- 默认情况下，`tt install` 会将 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir <folder>` 或 `TT_HOME` 覆盖），并将启动脚本写入 `PATH` 目录（Windows 为当前解释器的 `Scripts` 目录，其他系统为 `~/.local/bin`，也可用 `--bin-dir <folder>` 指定）。安装后移动或删除克隆的源码目录不会让 `tt` 失效。
+- 默认情况下，`tt install` 会将 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir <folder>` 或 `TT_HOME` 覆盖），同步将 DeepSeek Harness 插件包镜像到 `~/.tiny-trellis/dsh-plugin/`，并将启动脚本写入 `PATH` 目录（Windows 为当前解释器的 `Scripts` 目录，其他系统为 `~/.local/bin`，也可用 `--bin-dir <folder>` 指定）。安装后移动或删除克隆的源码目录不会让 `tt` 失效。
 - 如果你需要直接开发或调试 tiny-trellis 本身，可传入 `./bin/tt install --dev`（或 `.\bin\tt install --dev`），使启动脚本直接指向当前源码目录，修改代码或 `git pull` 后立即生效。
 - 若启动脚本目录尚未加入 `PATH`，`tt install` 会询问是否添加到用户级 `PATH`（`--add-path` 直接添加不询问，`--no-modify-path` 跳过）。该操作只修改用户级 `PATH`，绝不改动系统级环境变量。
 - `tt install` 不会覆盖非自身创建的 `tt` 文件或运行时目录；`tt uninstall` 也只删除自身写入的启动脚本与运行时副本。
@@ -81,8 +81,8 @@ cd tiny-trellis
 tt init
 ```
 
-- **交互模式**：在交互式终端中首次运行 `tt init` 时，会自动检测本机已安装或仓库中已存在的平台（`PATH` 上的 `claude`、`codex`、`agy`，或已有的 `.claude/`、`.codex/`、`.agents/hooks.json`），供你勾选启用（直接回车采用自动检测结果，未检测到任何平台时默认选 `Generic`；输入 `all` 可选中全部三个原生平台）；如果目录还不是就绪的 Git 仓库，还会引导执行 `git init`、设置 `git user.name` 以及创建初始空提交。
-- **非交互参数**：`--claude`、`--codex`、`--antigravity`、`--generic`、`--all`（全部三个原生平台），以及 `-y` / `--yes`（跳过交互确认直接采用默认项，必要时自动执行 `git init`、按 `USER`/`USERNAME` 设置 `git user.name` 并创建初始空提交）。在非终端环境（或指定 `--yes`）且未传入平台参数时，`tt init` 会采用检测到的平台；若未检测到则默认启用 Claude Code 和 Codex。
+- **交互模式**：在交互式终端中首次运行 `tt init` 时，会自动检测本机已安装或仓库中已存在的平台（`PATH` 上的 `claude`、`codex`、`agy`、`dsh`，`$DSH_HOME/profiles`，或已有的 `.claude/`、`.codex/`、`.agents/hooks.json`、`.dsh/`），供你勾选启用（直接回车采用自动检测结果，未检测到任何平台时默认选 `Generic`；输入 `all` 可选中全部四个原生平台）；如果目录还不是就绪的 Git 仓库，还会引导执行 `git init`、设置 `git user.name` 以及创建初始空提交。
+- **非交互参数**：`--claude`、`--codex`、`--antigravity`、`--dsh`、`--generic`、`--all`（全部四个原生平台），以及 `-y` / `--yes`（跳过交互确认直接采用默认项，必要时自动执行 `git init`、按 `USER`/`USERNAME` 设置 `git user.name` 并创建初始空提交）。在非终端环境（或指定 `--yes`）且未传入平台参数时，`tt init` 会采用检测到的平台；若未检测到则默认启用 Claude Code 和 Codex。
 - **预览改动**：使用 `--dry-run` 只列出将要写入的内容而不修改文件（要求项目已是包含至少一次提交的 Git 仓库）。
 - **已有上游 Trellis**：如果项目已安装上游 Trellis，`init` 会列出迁移计划并询问确认后再继续。详见下方[从 Trellis 迁移](#从-trellis-迁移)。
 
@@ -93,6 +93,7 @@ tt init
 - **Claude Code**：Hook 写入 `.claude/settings.local.json`，在新会话中自动生效。
 - **Codex**：先在 Codex 中运行 `/hooks` 审查并信任 `.codex/hooks.json`，Hook 才会生效。
 - **Antigravity**：Hook 写入 `.agents/hooks.json`，在新会话中自动生效。
+- **DeepSeek Harness（`>=0.2.2-rc.5`）**：技能写入 `.dsh/skills/`（优先级高于 `.agents/skills/`，并为 4 个仅用户技能写入 `disable-model-invocation: true`）。将内置 Cordis 插件包（`~/.tiny-trellis/dsh-plugin/`，`--dev` 模式为 `src/ttlib/assets/dsh-plugin/`）在 DeepSeek Harness 中注册一次即可跨项目动态生效：Desktop/Web 界面打开 **Plugins -> Add plugin** 选择该目录，或 CLI 运行 `dsh plugin --profile web add <插件目录>`，也可用 `dsh web --patch <插件目录>/overlay.patch.yml` 零安装临时试用。`tt` 不会自动改动 `$DSH_HOME`，`tt status` 会自动检测挂载状态。
 - **通用底座（Generic）**（Cursor、Windsurf、OpenCode 等）：不生成平台 Hook；代理读取 `AGENTS.md` 和 `.agents/skills/`，并按受管块说明自行运行 `.trellis/tiny/tt.py status`。
 
 验证 Hook 生效的方法：确认新会话上下文中出现类似下面的状态行：
@@ -112,9 +113,9 @@ tiny-trellis: run commands as `<prefix> .trellis/tiny/tt.py <command>`. No activ
 | `.trellis/spec/index.md` | 知识索引模板（仅在该文件不存在时创建） | 是 |
 | `AGENTS.md` | 受管块（仅替换开始与结束标记之间的内容） | 是 |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` 导入行（若项目根目录已有 `CLAUDE.md`，则在其中写入 `@AGENTS.md`） | 是 |
-| `.claude/agents/`、`.codex/agents/` | 审查子代理定义（在 Antigravity 上，`tt-review` 直接使用 `.trellis/tiny/ttlib/assets/reviewer.md`） | 是 |
-| `.claude/skills/tt-*/`、`.agents/skills/tt-*/` | 10 个技能（Claude Code 使用 `.claude/skills/`；Codex、Antigravity 与通用底座共用 `.agents/skills/`） | 是 |
-| `.claude/settings.local.json`、`.codex/hooks.json`、`.agents/hooks.json` | 平台 Hook 配置（含本机路径） | 否，通过 `.git/info/exclude` 排除 |
+| `.claude/agents/`、`.codex/agents/` | 审查子代理定义（在 Antigravity 和 DeepSeek Harness 上，`tt-review` 直接使用 `.trellis/tiny/ttlib/assets/reviewer.md`） | 是 |
+| `.claude/skills/tt-*/`、`.dsh/skills/tt-*/`、`.agents/skills/tt-*/` | 10 个技能（Claude Code 使用 `.claude/skills/`；DeepSeek Harness 使用 `.dsh/skills/`；Codex、Antigravity 与通用底座共用 `.agents/skills/`） | 是 |
+| `.claude/settings.local.json`、`.codex/hooks.json`、`.agents/hooks.json` | 平台 Hook 配置（含本机路径；DeepSeek Harness 改用注册到 DSH 的 `@tiny-trellis/dsh-plugin` 插件包） | 否，通过 `.git/info/exclude` 排除 |
 
 ## 协作者与其他机器
 

@@ -66,11 +66,12 @@ class PlatformArchitectureTest(RepoTestCase):
     def test_all_flag_installs_all_native_platforms_without_duplicate_manifest_entries(self):
         self.assert_ok(self.tt("init", "--all", script=SOURCE_SCRIPT))
         config = json.loads(self.read(".trellis/tiny/config.json"))
-        self.assertEqual(config["platforms"], ["antigravity", "claude", "codex"])
+        self.assertEqual(config["platforms"], ["antigravity", "claude", "codex", "dsh"])
         self.assertTrue((self.root / ".agents/skills/tt-digest/agents/openai.yaml").is_file())
         self.assertTrue((self.root / ".agents/hooks.json").is_file())
         self.assertTrue((self.root / ".claude/settings.local.json").is_file())
         self.assertTrue((self.root / ".codex/hooks.json").is_file())
+        self.assertTrue((self.root / ".dsh/skills/tt-status/SKILL.md").is_file())
 
 
 class AntigravityHookProtocolTest(RepoTestCase):
@@ -249,7 +250,7 @@ class SelfHealingAndOnboardingTest(RepoTestCase):
             with mock.patch("builtins.input", return_value="1, 3"):
                 self.assertEqual(_prompt_platforms(set()), {"claude", "antigravity"})
             with mock.patch("builtins.input", return_value="all"):
-                self.assertEqual(_prompt_platforms(set()), {"claude", "codex", "antigravity"})
+                self.assertEqual(_prompt_platforms(set()), {"claude", "codex", "antigravity", "dsh"})
 
 
 class DashboardAndLanguageTest(RepoTestCase):
