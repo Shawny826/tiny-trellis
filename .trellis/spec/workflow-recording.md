@@ -1,0 +1,5 @@
+# Workflow recording
+
+1. Compare file paths and content hashes with the last recorded snapshot, including deleted paths and untracked files that Git does not ignore, so committing recorded content alone leaves workflow status clean. [Snapshot comparison](../../src/ttlib/snapshot.py#L29) · [Commit-after-finish test](../../tests/test_workflow.py#L101)
+2. Run project checks before verification, including when `--no-verify` supplies a reason. A failed check or verification stops `finish` before it writes the journal or advances the baseline, keeping the changes available for the next run. [Finish sequence](../../src/ttlib/finish.py#L38) · [Failed verification](../../tests/test_workflow.py#L107) · [Failed check with `--no-verify`](../../tests/test_workflow.py#L168)
+3. Once checks pass and verification succeeds or is explicitly waived, append the journal entry before taking a fresh baseline snapshot so the entry itself is counted as recorded. [Journal and baseline writes](../../src/ttlib/finish.py#L57) · [Status after finish](../../tests/test_workflow.py#L88)

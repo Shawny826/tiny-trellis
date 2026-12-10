@@ -112,3 +112,11 @@
 - Checks: no project checks registered
 - Review: independent
 - Commit: 188689a (with uncommitted changes)
+
+## 2026-12-10 10:33
+- Reason: Document upgrade, finish, skill, and test conventions in managed-files.md, workflow-recording.md, skill-authoring.md, and testing.md, and link them and both research notes from index.md.
+- Changed: .trellis/spec/index.md, .trellis/spec/managed-files.md, .trellis/spec/skill-authoring.md, .trellis/spec/testing.md, .trellis/spec/workflow-recording.md
+- Verify: none — specs only
+- Checks: no project checks registered
+- Review: self
+- Commit: 0c243cc (with uncommitted changes)
