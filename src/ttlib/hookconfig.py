@@ -81,12 +81,65 @@ def merge_hooks(existing: str | None, groups: dict, file_label: str) -> str:
     return json.dumps({**settings, "hooks": merged}, indent=2, ensure_ascii=False) + "\n"
 
 
+def strip_hooks(existing: str | None, file_label: str) -> str | None:
+    """Remove tiny-trellis hook entries, keeping user settings and hooks.
+    Returns None when removing tiny-trellis entries leaves the file empty."""
+    if existing is None:
+        return None
+    settings = _parse(existing, file_label)
+    if "hooks" not in settings:
+        return existing
+    hooks = settings["hooks"]
+    if not isinstance(hooks, dict):
+        raise TinyError(f"{file_label}: \"hooks\" is not an object")
+    merged = {}
+    changed = False
+    for event, event_groups in hooks.items():
+        if not isinstance(event_groups, list):
+            merged[event] = event_groups
+            continue
+        kept = []
+        for group in event_groups:
+            cleaned = _without_ours(group)
+            if cleaned is None:
+                changed = True
+            else:
+                if cleaned != group:
+                    changed = True
+                kept.append(cleaned)
+        if kept:
+            merged[event] = kept
+    if not changed:
+        return existing
+    updated = {key: value for key, value in settings.items() if key != "hooks"}
+    if merged:
+        updated["hooks"] = merged
+    if not updated:
+        return None
+    return json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
+
+
 def merge_antigravity_hooks(existing: str | None, spec: dict,
                             file_label: str = ".agents/hooks.json") -> str:
     """Merge the `tiny-trellis` named hook into .agents/hooks.json, preserving other hooks."""
     settings = _parse(existing, file_label)
     updated = {key: value for key, value in settings.items() if key != ANTIGRAVITY_HOOK_NAME}
     updated[ANTIGRAVITY_HOOK_NAME] = spec
+    return json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
+
+
+def strip_antigravity_hooks(existing: str | None,
+                            file_label: str = ".agents/hooks.json") -> str | None:
+    """Remove the `tiny-trellis` named hook from .agents/hooks.json, keeping other hooks.
+    Returns None when no other hooks remain."""
+    if existing is None:
+        return None
+    settings = _parse(existing, file_label)
+    if ANTIGRAVITY_HOOK_NAME not in settings:
+        return existing
+    updated = {key: value for key, value in settings.items() if key != ANTIGRAVITY_HOOK_NAME}
+    if not updated:
+        return None
     return json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -105,7 +158,7 @@ def _parse(existing: str | None, file_label: str) -> dict:
 
 def _without_ours(group: dict) -> dict | None:
     """The group without tiny-trellis handlers, or None when nothing else is left."""
-    if "hooks" not in group:
+    if not isinstance(group, dict) or "hooks" not in group or not isinstance(group["hooks"], list):
         return group
     handlers = [h for h in group["hooks"] if MARKER not in json.dumps(h)]
     if not handlers:

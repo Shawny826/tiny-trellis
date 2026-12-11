@@ -42,5 +42,27 @@ def with_import(existing: str | None, line: str = IMPORT_LINE) -> str:
     return line + eol + eol + existing
 
 
+def without_import(existing: str | None, line: str = IMPORT_LINE) -> str | None:
+    """Remove `line` from a CLAUDE.md file. Returns None when nothing else remains."""
+    if existing is None:
+        return None
+    lines = existing.splitlines(keepends=True)
+    if not any(current.strip() == line for current in lines):
+        return existing
+    kept = []
+    skip_blank = False
+    for current in lines:
+        if current.strip() == line:
+            skip_blank = True
+            continue
+        if skip_blank and not current.strip():
+            skip_blank = False
+            continue
+        skip_blank = False
+        kept.append(current)
+    result = "".join(kept)
+    return result if result.strip() else None
+
+
 def line_ending(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"

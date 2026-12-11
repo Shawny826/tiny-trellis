@@ -5,8 +5,9 @@ import unittest
 import support  # noqa: F401  (puts the source tree on sys.path)
 
 from ttlib.errors import TinyError
-from ttlib.hookconfig import claude_groups, merge_hooks
-from ttlib.managed import apply_block, with_import
+from ttlib.hookconfig import (antigravity_spec, claude_groups, merge_antigravity_hooks,
+                              merge_hooks, strip_antigravity_hooks, strip_hooks)
+from ttlib.managed import apply_block, with_import, without_import
 
 BLOCK = "<!-- tiny-trellis:begin -->\nrules\n<!-- tiny-trellis:end -->\n"
 NEW_BLOCK = "<!-- tiny-trellis:begin -->\nnew rules\n<!-- tiny-trellis:end -->\n"
@@ -55,6 +56,21 @@ class WithImportTest(unittest.TestCase):
         self.assertEqual(with_import(text, "@../AGENTS.md"), text)
 
 
+class WithoutImportTest(unittest.TestCase):
+    def test_returns_none_when_file_has_only_import(self):
+        self.assertIsNone(without_import(None))
+        self.assertIsNone(without_import("@AGENTS.md\n"))
+        self.assertIsNone(without_import("@../AGENTS.md\n", "@../AGENTS.md"))
+
+    def test_round_trips_prepended_import_with_lf_and_crlf(self):
+        self.assertEqual(without_import(with_import("# Notes\n")), "# Notes\n")
+        self.assertEqual(without_import(with_import("# Notes\r\n")), "# Notes\r\n")
+
+    def test_removes_mid_file_import_and_keeps_unrelated_files(self):
+        self.assertEqual(without_import("# Notes\n@AGENTS.md\n"), "# Notes\n")
+        self.assertEqual(without_import("# Notes\n"), "# Notes\n")
+
+
 class MergeHooksTest(unittest.TestCase):
     def setUp(self):
         self.ours = claude_groups(["python3"], with_stop=True)
@@ -82,6 +98,51 @@ class MergeHooksTest(unittest.TestCase):
     def test_rejects_invalid_json(self):
         with self.assertRaises(TinyError):
             merge_hooks("{not json", self.ours, "settings")
+
+
+class StripHooksTest(unittest.TestCase):
+    def setUp(self):
+        self.ours = claude_groups(["python3"], with_stop=True)
+
+    def test_returns_none_when_only_tiny_trellis_hooks_present(self):
+        only_ours = merge_hooks(None, self.ours, "settings")
+        self.assertIsNone(strip_hooks(only_ours, "settings"))
+
+    def test_preserves_other_settings_and_user_hooks(self):
+        existing = json.dumps({
+            "env": {"A": "1"},
+            "statusLine": {"type": "command", "command": "my-bar"},
+            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "user-hook"}]}]},
+        })
+        merged = merge_hooks(existing, self.ours, "settings")
+        stripped = json.loads(strip_hooks(merged, "settings"))
+        self.assertEqual(stripped["env"], {"A": "1"})
+        self.assertEqual(stripped["statusLine"]["command"], "my-bar")
+        self.assertEqual(set(stripped["hooks"]), {"Stop"})
+        commands = [h["command"] for g in stripped["hooks"]["Stop"] for h in g["hooks"]]
+        self.assertEqual(commands, ["user-hook"])
+
+    def test_drops_empty_hooks_key_when_other_settings_remain(self):
+        existing = json.dumps({"statusLine": {"command": "bar"}})
+        merged = merge_hooks(existing, self.ours, "settings")
+        stripped = json.loads(strip_hooks(merged, "settings"))
+        self.assertEqual(stripped, {"statusLine": {"command": "bar"}})
+
+    def test_leaves_unrelated_file_unchanged(self):
+        raw = '{"env":{"A":"1"}}\n'
+        self.assertEqual(strip_hooks(raw, "settings"), raw)
+
+    def test_strip_antigravity_hooks_preserves_other_named_hooks_or_returns_none(self):
+        spec = antigravity_spec(["python3"], support.SOURCE_ROOT, with_stop=True)
+        only_ours = merge_antigravity_hooks(None, spec)
+        self.assertIsNone(strip_antigravity_hooks(only_ours))
+
+        with_user = merge_antigravity_hooks(json.dumps({"my-linter": {"Stop": []}}), spec)
+        stripped = json.loads(strip_antigravity_hooks(with_user))
+        self.assertEqual(stripped, {"my-linter": {"Stop": []}})
+
+        unrelated = '{"my-linter":{}}\n'
+        self.assertEqual(strip_antigravity_hooks(unrelated), unrelated)
 
 
 if __name__ == "__main__":

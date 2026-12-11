@@ -15,7 +15,7 @@ from unittest import mock
 from support import SOURCE_PACKAGE, SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase, make_temp_dir, remove_temp_tree
 
 from ttlib.i18n import resolve_lang, set_lang
-from ttlib.install import InitOptions, _prompt_platforms, init
+from ttlib.install import InitOptions, _prompt_platforms, init, update
 
 
 class Python39SyntaxTest(unittest.TestCase):
@@ -251,6 +251,177 @@ class SelfHealingAndOnboardingTest(RepoTestCase):
                 self.assertEqual(_prompt_platforms(set()), {"claude", "antigravity"})
             with mock.patch("builtins.input", return_value="all"):
                 self.assertEqual(_prompt_platforms(set()), {"claude", "codex", "antigravity", "dsh"})
+
+        buf_en = io.StringIO()
+        with contextlib.redirect_stdout(buf_en):
+            with mock.patch("builtins.input", return_value=""):
+                picked = _prompt_platforms({"claude", "antigravity", "dsh"}, recorded={"dsh"})
+        self.assertEqual(picked, {"claude", "antigravity", "dsh"})
+        self.assertIn("[enabled]", buf_en.getvalue())
+        self.assertIn("[detected]", buf_en.getvalue())
+
+        set_lang("zh")
+        buf_zh = io.StringIO()
+        with contextlib.redirect_stdout(buf_zh):
+            with mock.patch("builtins.input", return_value="1, 3"):
+                picked = _prompt_platforms({"claude", "antigravity", "dsh"}, recorded={"dsh"})
+        self.assertEqual(picked, {"claude", "antigravity"})
+        self.assertIn("[已启用]", buf_zh.getvalue())
+        self.assertIn("[本机检测到]", buf_zh.getvalue())
+
+
+class ReconfigurePlatformsTest(RepoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(set_lang, None)
+        set_lang("en")
+
+    def run_interactive_init(self, detected: str, answer: str, options: InitOptions | None = None):
+        buf = io.StringIO()
+        with mock.patch.dict(subprocess.os.environ, {"TT_DETECTED_PLATFORMS": detected}), \
+                mock.patch("ttlib.install._is_interactive", return_value=True), \
+                mock.patch("builtins.input", return_value=answer) as mocked_input, \
+                contextlib.redirect_stdout(buf):
+            code = init(self.root, options or InitOptions(set()))
+        return code, buf.getvalue(), mocked_input
+
+    def config(self) -> dict:
+        return json.loads(self.read(".trellis/tiny/config.json"))
+
+    def test_reinit_detects_new_platforms_and_enter_enables_union(self):
+        self.assert_ok(self.tt("init", "--dsh", script=SOURCE_SCRIPT))
+        self.commit("initial dsh only")
+
+        code, out, mocked_input = self.run_interactive_init("claude,antigravity,dsh", "")
+        self.assertEqual(code, 0, out)
+        mocked_input.assert_called_once()
+        self.assertEqual(self.config()["platforms"], ["antigravity", "claude", "dsh"])
+        self.assertTrue((self.root / ".claude/skills/tt-task/SKILL.md").is_file())
+        self.assertTrue((self.root / ".claude/settings.local.json").is_file())
+        self.assertTrue((self.root / ".claude/CLAUDE.md").is_file())
+        self.assertTrue((self.root / ".agents/skills/tt-task/SKILL.md").is_file())
+        self.assertTrue((self.root / ".agents/hooks.json").is_file())
+        self.assertTrue((self.root / ".dsh/skills/tt-task/SKILL.md").is_file())
+        exclude = self.read(".git/info/exclude")
+        self.assertIn("/.claude/settings.local.json", exclude)
+        self.assertIn("/.agents/hooks.json", exclude)
+
+    def test_reinit_removing_platforms_cleans_owned_hooks_claude_import_and_exclude(self):
+        self.write(".trellis/tiny/checks/pass_check.py", "")
+        self.assert_ok(self.tt("init", "--all", script=SOURCE_SCRIPT))
+        self.commit("install all")
+
+        # Keep only Claude Code: codex, antigravity, dsh should all be cleaned up.
+        code, out, _ = self.run_interactive_init("claude,codex,antigravity,dsh", "1")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.config()["platforms"], ["claude"])
+        self.assertFalse((self.root / ".dsh").exists())
+        self.assertFalse((self.root / ".codex").exists())
+        self.assertFalse((self.root / ".agents").exists())
+        self.assertTrue((self.root / ".claude/skills/tt-task/SKILL.md").is_file())
+        self.assertTrue((self.root / ".claude/settings.local.json").is_file())
+        exclude = self.read(".git/info/exclude")
+        self.assertIn("/.claude/settings.local.json", exclude)
+        self.assertNotIn("/.codex/hooks.json", exclude)
+        self.assertNotIn("/.agents/hooks.json", exclude)
+        self.assertIn("remove .codex/hooks.json", out)
+        self.assertIn("remove .agents/hooks.json", out)
+
+        # Now switch from Claude Code to Generic: .claude/ should be completely removed.
+        code, out, _ = self.run_interactive_init("claude", "5")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.config()["platforms"], ["generic"])
+        self.assertFalse((self.root / ".claude").exists())
+        self.assertTrue((self.root / ".agents/skills/tt-task/SKILL.md").is_file())
+        self.assertFalse((self.root / ".agents/hooks.json").exists())
+        self.assertNotIn("/.claude/settings.local.json", self.read(".git/info/exclude"))
+        self.assertIn("remove .claude/settings.local.json", out)
+        self.assertIn("remove .claude/CLAUDE.md", out)
+
+    def test_removing_platforms_preserves_user_hooks_claude_md_text_and_exclude_for_kept_files(self):
+        self.write("CLAUDE.md", "# Project Notes\n")
+        self.write(
+            ".claude/settings.local.json",
+            json.dumps({
+                "statusLine": {"type": "command", "command": "my-status"},
+                "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "user-stop"}]}]},
+            }),
+        )
+        self.write(
+            ".codex/hooks.json",
+            json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "codex-user"}]}]}}),
+        )
+        self.write(".agents/hooks.json", json.dumps({"my-linter": {"Stop": []}}))
+        self.assert_ok(self.tt("init", "--claude", "--codex", "--antigravity", script=SOURCE_SCRIPT))
+        self.assertEqual(self.read("CLAUDE.md"), "@AGENTS.md\n\n# Project Notes\n")
+
+        # Switch to DSH only: user hooks, CLAUDE.md user text, and excludes for kept files stay.
+        code, out, _ = self.run_interactive_init("claude,codex,antigravity,dsh", "4")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.config()["platforms"], ["dsh"])
+        self.assertEqual(self.read("CLAUDE.md"), "# Project Notes\n")
+
+        claude_settings = json.loads(self.read(".claude/settings.local.json"))
+        self.assertEqual(claude_settings["statusLine"]["command"], "my-status")
+        self.assertNotIn(".trellis/tiny/tt.py", json.dumps(claude_settings))
+        self.assertIn("user-stop", json.dumps(claude_settings))
+
+        codex_hooks = json.loads(self.read(".codex/hooks.json"))
+        self.assertNotIn(".trellis/tiny/tt.py", json.dumps(codex_hooks))
+        self.assertIn("codex-user", json.dumps(codex_hooks))
+
+        agy_hooks = json.loads(self.read(".agents/hooks.json"))
+        self.assertEqual(agy_hooks, {"my-linter": {"Stop": []}})
+
+        exclude = self.read(".git/info/exclude")
+        self.assertIn("/.claude/settings.local.json", exclude)
+        self.assertIn("/.codex/hooks.json", exclude)
+        self.assertIn("/.agents/hooks.json", exclude)
+
+    def test_removing_codex_keeps_shared_agents_skills_for_antigravity(self):
+        self.assert_ok(self.tt("init", "--codex", "--antigravity", script=SOURCE_SCRIPT))
+        self.assertTrue((self.root / ".agents/skills/tt-digest/agents/openai.yaml").is_file())
+
+        code, out, _ = self.run_interactive_init("codex,antigravity", "3")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.config()["platforms"], ["antigravity"])
+        self.assertFalse((self.root / ".codex").exists())
+        self.assertFalse((self.root / ".agents/skills/tt-digest/agents/openai.yaml").exists())
+        self.assertTrue((self.root / ".agents/skills/tt-digest/SKILL.md").is_file())
+        self.assertTrue((self.root / ".agents/hooks.json").is_file())
+        exclude = self.read(".git/info/exclude")
+        self.assertNotIn("/.codex/hooks.json", exclude)
+        self.assertIn("/.agents/hooks.json", exclude)
+
+    def test_update_explicit_flags_yes_dry_run_and_noninteractive_never_prompt(self):
+        self.assert_ok(self.tt("init", "--dsh", script=SOURCE_SCRIPT))
+        self.commit("install dsh")
+
+        with mock.patch.dict(subprocess.os.environ, {"TT_DETECTED_PLATFORMS": "claude,antigravity,dsh"}), \
+                mock.patch("ttlib.install._is_interactive", return_value=True), \
+                mock.patch("builtins.input", side_effect=AssertionError("must not prompt")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(update(self.root, InitOptions(set())), 0)
+            self.assertEqual(self.config()["platforms"], ["dsh"])
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(init(self.root, InitOptions(set(), yes=True)), 0)
+            self.assertEqual(self.config()["platforms"], ["dsh"])
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(init(self.root, InitOptions(set(), dry_run=True)), 0)
+            self.assertEqual(self.config()["platforms"], ["dsh"])
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(init(self.root, InitOptions({"claude"})), 0)
+            self.assertEqual(self.config()["platforms"], ["claude", "dsh"])
+
+        with mock.patch.dict(subprocess.os.environ, {"TT_DETECTED_PLATFORMS": "antigravity"}), \
+                mock.patch("ttlib.install._is_interactive", return_value=False), \
+                mock.patch("builtins.input", side_effect=AssertionError("must not prompt")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(init(self.root, InitOptions(set())), 0)
+        self.assertEqual(self.config()["platforms"], ["claude", "dsh"])
 
 
 class DashboardAndLanguageTest(RepoTestCase):

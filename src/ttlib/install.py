@@ -15,7 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import __version__
@@ -25,16 +25,18 @@ from .environment import detect_interpreter, detect_shell
 from .errors import TinyError
 from .files import read_exact, read_optional, write_exact
 from .hookconfig import (antigravity_spec, claude_groups, codex_groups,
-                         merge_antigravity_hooks, merge_hooks)
+                         merge_antigravity_hooks, merge_hooks,
+                         strip_antigravity_hooks, strip_hooks)
 from .i18n import tr
-from .managed import IMPORT_LINE, NESTED_IMPORT_LINE, apply_block, with_import
+from .managed import IMPORT_LINE, NESTED_IMPORT_LINE, apply_block, with_import, without_import
 from .migrate import MigrationPlan, apply_migration, describe, plan_migration, require_clean_tree
 from .ownership import (OwnershipPlan, UpdateOptions, apply_owned, compare_versions, load_config,
-                        load_manifest, plan_owned, write_records)
+                        load_manifest, plan_owned, remove_empty_parents, write_records)
 from .project import Project, find_project, git
 from .skills import agents_skills, claude_skills, dsh_skills
 from .snapshot import take_snapshot
 from .state import load_baseline, load_state, record_baseline
+from .tui import CheckboxOption, can_use_tui, checkbox_select
 from .upstream import is_installed
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -56,6 +58,11 @@ PLATFORM_LABELS_ZH = {
     "generic": "通用底座 (AGENTS.md + .agents/skills)",
 }
 TOOL_GITIGNORE = ".runtime/\n.backup-*/\n__pycache__/\n"
+HOOK_EXCLUDES = {
+    "claude": ("/.claude/settings.local.json", Path(".claude") / "settings.local.json"),
+    "codex": ("/.codex/hooks.json", Path(".codex") / "hooks.json"),
+    "antigravity": ("/.agents/hooks.json", Path(".agents") / "hooks.json"),
+}
 
 
 @dataclass(frozen=True)
@@ -73,16 +80,19 @@ class InitOptions:
     keep: bool = False
     allow_downgrade: bool = False
     yes: bool = False
+    prompt_platforms: bool = True
 
 
 @dataclass(frozen=True)
 class InitPlan:
     project: Project
     installed: str | None
+    previous_platforms: set
     platforms: set
     migration: MigrationPlan | None
     ownership: OwnershipPlan
     writes: list
+    removals: list
     read: object
 
 
@@ -103,6 +113,10 @@ def init(start: Path, options: InitOptions) -> int:
     backup = apply_owned(project, plan.ownership, now)
     for write in plan.writes:
         write_exact(write.path, write.content)
+    for path in plan.removals:
+        if path.is_file():
+            path.unlink()
+            remove_empty_parents(project, path.parent)
     if clean_before is not False:
         record_baseline(project, load_state(project), take_snapshot(project.root))
     _print_next_steps(plan, backup)
@@ -130,7 +144,7 @@ def update(start: Path, options: InitOptions) -> int:
                 "（如已有上游 Trellis 也会自动引导迁移）",
             )
         )
-    return init(start, options)
+    return init(start, replace(options, prompt_platforms=False))
 
 
 def detect_platforms(root: Path) -> set:
@@ -298,7 +312,6 @@ def _ensure_head_commit(project: Project, options: InitOptions, interactive: boo
 
 def _plan(project: Project, options: InitOptions) -> InitPlan:
     config = load_config(project)
-    platforms = _resolve_platforms(project, config, options)
     if (
         config is not None
         and compare_versions(config["version"], __version__) > 0
@@ -309,12 +322,15 @@ def _plan(project: Project, options: InitOptions) -> InitPlan:
             f"newer than this tt ({__version__}). Update tiny-trellis, or run init "
             "--allow-downgrade."
         )
+    previous_platforms = set(config["platforms"]) if config is not None else set()
+    platforms = _resolve_platforms(project, config, options)
+    removed = previous_platforms - platforms
     migration = _migration_plan(project, options.migrate)
     if migration is not None and not options.dry_run:
         require_clean_tree(project)
     local = {"interpreter": detect_interpreter(), "shell": detect_shell()}
     read = migration.reader() if migration is not None else read_optional
-    owned, merged = plan_writes(project, platforms, local, read)
+    owned, merged, removals = plan_writes(project, platforms, local, read, removed=removed)
     manifest = load_manifest(project)
     held = _copy_records(project, manifest)
     rest = {path: value for path, value in manifest.items() if path not in held}
@@ -324,13 +340,30 @@ def _plan(project: Project, options: InitOptions) -> InitPlan:
     merged += [Write(path, text) for path, text in records]
     writes = ownership.writes + [write for write in merged if read(write.path) != write.content]
     installed = config["version"] if config is not None else None
-    return InitPlan(project, installed, platforms, migration, ownership, writes, read)
+    return InitPlan(
+        project,
+        installed,
+        previous_platforms,
+        platforms,
+        migration,
+        ownership,
+        writes,
+        removals,
+        read,
+    )
 
 
-def plan_writes(project: Project, platforms: set, local: dict, read=read_optional) -> tuple:
-    """(owned, merged): files tiny-trellis writes whole, and files it edits in place."""
+def plan_writes(
+    project: Project,
+    platforms: set,
+    local: dict,
+    read=read_optional,
+    removed: set | None = None,
+) -> tuple:
+    """(owned, merged, removals): files written whole, edited in place, or removed when emptied."""
     owned = [*_tool_files(project), Write(project.tool / ".gitignore", TOOL_GITIGNORE)]
     merged = []
+    removals = []
     index = project.spec / "index.md"
     if read(index) is None:
         merged.append(Write(index, _asset("spec-index.md")))
@@ -367,9 +400,69 @@ def plan_writes(project: Project, platforms: set, local: dict, read=read_optiona
         merged.append(Write(agy_hooks, merge_antigravity_hooks(read(agy_hooks), spec)))
     if "dsh" in platforms:
         owned += [Write(project.root / path, text) for path, text in dsh_skills().items()]
+    removed_platforms = removed or set()
+    if "claude" in removed_platforms:
+        _plan_hook_cleanup(
+            project.root / ".claude" / "settings.local.json",
+            read,
+            strip_hooks,
+            ".claude/settings.local.json",
+            merged,
+            removals,
+        )
+        for claude_md, import_line in (
+            (project.root / "CLAUDE.md", IMPORT_LINE),
+            (project.root / ".claude" / "CLAUDE.md", NESTED_IMPORT_LINE),
+        ):
+            existing = read(claude_md)
+            if existing is not None:
+                cleaned = without_import(existing, import_line)
+                if cleaned is None:
+                    removals.append(claude_md)
+                elif cleaned != existing:
+                    merged.append(Write(claude_md, cleaned))
+    if "codex" in removed_platforms:
+        _plan_hook_cleanup(
+            project.root / ".codex" / "hooks.json",
+            read,
+            strip_hooks,
+            ".codex/hooks.json",
+            merged,
+            removals,
+        )
+    if "antigravity" in removed_platforms:
+        _plan_hook_cleanup(
+            project.root / ".agents" / "hooks.json",
+            read,
+            strip_antigravity_hooks,
+            ".agents/hooks.json",
+            merged,
+            removals,
+        )
     merged.append(Write(project.runtime / "local.json", json.dumps(local, indent=2) + "\n"))
-    merged.append(_exclude_write(project, platforms))
-    return owned, merged
+    merged.append(
+        _exclude_write(
+            project,
+            platforms,
+            removed=removed_platforms,
+            removals=set(removals),
+            read=read,
+        )
+    )
+    return owned, merged, removals
+
+
+def _plan_hook_cleanup(
+    path: Path, read, strip_fn, label: str, merged: list, removals: list
+) -> None:
+    existing = read(path)
+    if existing is None:
+        return
+    cleaned = strip_fn(existing, label)
+    if cleaned is None:
+        removals.append(path)
+    elif cleaned != existing:
+        merged.append(Write(path, cleaned))
 
 
 def _claude_md(project: Project, read) -> tuple:
@@ -386,24 +479,22 @@ def _resolve_platforms(project: Project, config: dict | None, options: InitOptio
         unknown = recorded - set(PLATFORMS)
         if unknown:
             raise TinyError(f".trellis/tiny/config.json lists unknown platforms: {sorted(unknown)}")
-        return recorded | set(options.platforms)
+        if options.platforms:
+            return recorded | set(options.platforms)
+        if options.prompt_platforms and _is_interactive() and not options.yes and not options.dry_run:
+            detected = detect_platforms(project.root)
+            return _prompt_platforms(detected, recorded=recorded)
+        return recorded
     if options.platforms:
         return set(options.platforms)
     detected = detect_platforms(project.root)
-    if _is_interactive() and not options.yes and not options.dry_run:
+    if options.prompt_platforms and _is_interactive() and not options.yes and not options.dry_run:
         return _prompt_platforms(detected)
     return detected or {"claude", "codex"}
 
 
-def _prompt_platforms(detected: set) -> set:
-    default = detected or {"generic"}
-    default_names = ", ".join(platform_label(p, localized=True) for p in sorted(default))
-    print(
-        tr(
-            "Select target platform(s) (comma-separated numbers, or Enter for detected default):",
-            "请选择要启用的平台（输入逗号分隔的序号，直接回车使用自动检测项）：",
-        )
-    )
+def _prompt_platforms(detected: set, recorded: set | None = None) -> set:
+    default = (detected or {"generic"}) if recorded is None else ((recorded | detected) or {"generic"})
     menu = (
         ("1", "claude", tr("Claude Code (hooks + reviewer + .claude/skills)",
                            "Claude Code（原生 Hook + 独立审查 + .claude/skills）")),
@@ -416,9 +507,58 @@ def _prompt_platforms(detected: set) -> set:
         ("5", "generic", tr("Generic base only (AGENTS.md + .agents/skills for Cursor/Windsurf/etc.)",
                             "仅通用底座（AGENTS.md + .agents/skills，适用 Cursor/Windsurf 等）")),
     )
+    if can_use_tui():
+        title = (
+            tr("Select target platform(s):", "请选择要启用的平台：")
+            if recorded is None
+            else tr("Select target platform(s) to enable:", "请选择最终要启用的平台：")
+        )
+        options = [
+            CheckboxOption(
+                value=code,
+                label=desc,
+                checked=code in default,
+                tag=_platform_tag(code, detected, recorded),
+            )
+            for _, code, desc in menu
+        ]
+        return checkbox_select(
+            title=title,
+            options=options,
+            summary_label=tr("Target platforms:", "已选择平台："),
+            format_value=lambda code: platform_label(code, localized=True),
+        )
+    return _prompt_platforms_text(menu, default, detected, recorded)
+
+
+def _platform_tag(code: str, detected: set, recorded: set | None) -> str:
+    if recorded is None:
+        return tr(" [detected]", " [本机检测到]") if code in detected else ""
+    if code in recorded:
+        return tr(" [enabled]", " [已启用]")
+    if code in detected:
+        return tr(" [detected]", " [本机检测到]")
+    return ""
+
+
+def _prompt_platforms_text(menu: tuple, default: set, detected: set, recorded: set | None) -> set:
+    header = (
+        tr(
+            "Select target platform(s) (comma-separated numbers, or Enter for detected default):",
+            "请选择要启用的平台（输入逗号分隔的序号，直接回车使用自动检测项）：",
+        )
+        if recorded is None
+        else tr(
+            "Select target platform(s) (comma-separated numbers to add/remove, or Enter for default):",
+            "请选择最终要启用的平台（输入逗号分隔的序号增减平台，直接回车使用默认项）：",
+        )
+    )
+    default_names = tr(", ", "、").join(platform_label(p, localized=True) for p in sorted(default))
+    print(header)
     for key, code, desc in menu:
         mark = "*" if code in default else " "
-        print(f"  [{mark}] {key}) {desc}")
+        tag = _platform_tag(code, detected, recorded) if recorded is not None else ""
+        print(f"  [{mark}] {key}) {desc}{tag}")
     answer = _prompt_line(
         tr(
             f"Choice [default: {default_names}]: ",
@@ -504,24 +644,36 @@ def _prompt_line(prompt: str) -> str:
         return ""
 
 
-def _exclude_write(project: Project, platforms: set) -> Write:
+def _exclude_write(
+    project: Project,
+    platforms: set,
+    removed: set | None = None,
+    removals: set | None = None,
+    read=read_optional,
+) -> Write:
     """Keep the machine-specific hook files out of Git through .git/info/exclude."""
-    wanted = []
-    if "claude" in platforms:
-        wanted.append("/.claude/settings.local.json")
-    if "codex" in platforms:
-        wanted.append("/.codex/hooks.json")
-    if "antigravity" in platforms:
-        wanted.append("/.agents/hooks.json")
+    wanted = [HOOK_EXCLUDES[p][0] for p in ("claude", "codex", "antigravity") if p in platforms]
+    drop = set()
+    removed_paths = removals or set()
+    for platform in removed or set():
+        if platform not in HOOK_EXCLUDES:
+            continue
+        entry, rel_path = HOOK_EXCLUDES[platform]
+        hook_path = project.root / rel_path
+        if read(hook_path) is None or hook_path in removed_paths:
+            drop.add(entry)
     relative = git(project.root, "rev-parse", "--git-path", "info/exclude").strip()
     path = Path(relative) if Path(relative).is_absolute() else project.root / relative
-    existing = read_optional(path) or ""
-    present = {line.strip() for line in existing.splitlines()}
+    existing = read(path) or ""
+    lines = existing.splitlines(keepends=True)
+    kept_lines = [line for line in lines if line.strip() not in drop]
+    updated = "".join(kept_lines)
+    present = {line.strip() for line in updated.splitlines()}
     missing = [line for line in wanted if line not in present]
-    if not missing:
-        return Write(path, existing)
-    separator = "" if not existing or existing.endswith("\n") else "\n"
-    return Write(path, existing + separator + "\n".join(missing) + "\n")
+    if missing:
+        separator = "" if not updated or updated.endswith("\n") else "\n"
+        updated = updated + separator + "\n".join(missing) + "\n"
+    return Write(path, updated)
 
 
 def _tool_files(project: Project) -> list:
@@ -577,6 +729,13 @@ def _report(plan: InitPlan, dry_run: bool) -> None:
                 f"{'将' if dry_run else ''}为 {zh_names} 将 tiny-trellis 从 {plan.installed} 升级到 {__version__}",
             )
         )
+    elif plan.previous_platforms != plan.platforms:
+        print(
+            tr(
+                f"{prefix}update tiny-trellis platforms to {names}",
+                f"{'将' if dry_run else ''}更新 tiny-trellis 平台配置为 {zh_names}",
+            )
+        )
     for line in describe(plan.project, plan.migration) if plan.migration is not None else []:
         print(prefix + line)
     ownership = plan.ownership
@@ -598,7 +757,7 @@ def _report(plan: InitPlan, dry_run: bool) -> None:
     ):
         for relative in paths:
             print(tr(f"note: {relative} {label}", f"提示：{relative} {zh_label}"))
-    if not plan.writes and not ownership.retired and plan.migration is None:
+    if not plan.writes and not plan.removals and not ownership.retired and plan.migration is None:
         print(tr("Everything is already up to date.", "所有文件均已是最新状态。"))
     for write in plan.writes:
         exists = plan.read(write.path) is not None
@@ -606,6 +765,9 @@ def _report(plan: InitPlan, dry_run: bool) -> None:
         verb = "update" if exists else "create"
         zh_verb = "更新" if exists else "新建"
         print(tr(f"{prefix}{verb} {rel}", f"{'将' if dry_run else ''}{zh_verb} {rel}"))
+    for path in plan.removals:
+        rel = plan.project.relative(path)
+        print(tr(f"{prefix}remove {rel}", f"{'将' if dry_run else ''}移除 {rel}"))
 
 
 def _print_next_steps(plan: InitPlan, backup: Path | None) -> None:
@@ -628,7 +790,7 @@ def _print_next_steps(plan: InitPlan, backup: Path | None) -> None:
                 "请检查 `git status` 并在确认无误后提交。",
             )
         )
-    if plan.writes or plan.ownership.retired:
+    if plan.writes or plan.removals or plan.ownership.retired:
         print(
             tr(
                 "Start a new agent session so the hooks, skills, and AGENTS.md block load.",

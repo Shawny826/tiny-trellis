@@ -3,6 +3,7 @@
   "platforms": [
     "antigravity",
     "claude",
-    "codex"
+    "codex",
+    "dsh"
   ]
 }

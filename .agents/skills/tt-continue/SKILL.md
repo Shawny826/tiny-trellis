@@ -1,6 +1,6 @@
 ---
 name: tt-continue
-description: Resume or update a cross-session task in .trellis/tasks/. Use when the status line names an active task and at the end of every turn that moved such a task forward.
+description: 恢复并按轮更新跨会话任务 — Resume or update a cross-session task in .trellis/tasks/. Use when the status line names an active task and at the end of every turn that moved such a task forward.
 ---
 
 # Continue a cross-session task

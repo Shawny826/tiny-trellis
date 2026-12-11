@@ -1,6 +1,6 @@
 ---
 name: tt-status
-description: Show a read-only overview of the current tiny-trellis workflow state (active tasks, unrecorded changes, recent finishes, and hook status). Started by the user.
+description: 只读查看当前工作流状态概览 — Show a read-only overview of the current tiny-trellis workflow state (active tasks, unrecorded changes, recent finishes, and hook status). Started by the user.
 disable-model-invocation: true
 ---
 

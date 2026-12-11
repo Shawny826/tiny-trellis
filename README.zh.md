@@ -81,7 +81,7 @@ cd tiny-trellis
 tt init
 ```
 
-- **交互模式**：在交互式终端中首次运行 `tt init` 时，会自动检测本机已安装或仓库中已存在的平台（`PATH` 上的 `claude`、`codex`、`agy`、`dsh`，`$DSH_HOME/profiles`，或已有的 `.claude/`、`.codex/`、`.agents/hooks.json`、`.dsh/`），供你勾选启用（直接回车采用自动检测结果，未检测到任何平台时默认选 `Generic`；输入 `all` 可选中全部四个原生平台）；如果目录还不是就绪的 Git 仓库，还会引导执行 `git init`、设置 `git user.name` 以及创建初始空提交。
+- **交互模式**：在交互式终端中不带平台参数（且未传 `--yes` 或 `--dry-run`）运行 `tt init` 时，会自动检测本机已安装或仓库中已存在的平台（`PATH` 上的 `claude`、`codex`、`agy`、`dsh`，`$DSH_HOME/profiles`，或已有的 `.claude/`、`.codex/`、`.agents/hooks.json`、`.dsh/`）并打开行内多选复选框（`↑`/`↓` 移动光标、`Space` 勾选/取消、`a` 全选、`Enter` 确认、`Esc` 取消；终端不支持原始模式或设置 `TT_PLAIN_PROMPT=1` 时自动回退到数字序号输入）。首次初始化时，默认预选自动检测结果（未检测到则默认 `Generic`），若目录还不是就绪的 Git 仓库还会引导执行 `git init`、设置 `git user.name` 与创建初始空提交；在已初始化项目中再次运行 `tt init` 时，菜单会标注已启用与本机新检测到的平台并默认预选「已启用 + 本机新检测到」，勾选或取消后回车即可增减最终平台集合（取消某个平台会自动退役备份对应受管技能/审查子代理、摘除 tiny-trellis Hook 条目与 Claude 导入行并在文件变空时删除文件与空目录、同时清理对应已删 Hook 的 `.git/info/exclude` 规则）。
 - **非交互参数**：`--claude`、`--codex`、`--antigravity`、`--dsh`、`--generic`、`--all`（全部四个原生平台），以及 `-y` / `--yes`（跳过交互确认直接采用默认项，必要时自动执行 `git init`、按 `USER`/`USERNAME` 设置 `git user.name` 并创建初始空提交）。在非终端环境（或指定 `--yes`）且未传入平台参数时，`tt init` 会采用检测到的平台；若未检测到则默认启用 Claude Code 和 Codex。
 - **预览改动**：使用 `--dry-run` 只列出将要写入的内容而不修改文件（要求项目已是包含至少一次提交的 Git 仓库）。
 - **已有上游 Trellis**：如果项目已安装上游 Trellis，`init` 会列出迁移计划并询问确认后再继续。详见下方[从 Trellis 迁移](#从-trellis-迁移)。
@@ -135,7 +135,7 @@ tiny-trellis: run commands as `<prefix> .trellis/tiny/tt.py <command>`. No activ
 tt update
 ```
 
-（对已安装的项目运行 `tt init` 具有相同效果，也可通过附加参数新增平台，例如 `tt init --antigravity`。）
+（对已安装的项目运行 `tt init` 同样会升级：无平台参数且在交互终端中会弹出平台菜单供增减平台，传入如 `tt init --antigravity` 时则静默增量合并；`tt update` 始终不弹出平台菜单。）
 
 - 由 tiny-trellis 整体写入的文件（`.trellis/tiny/` 下的 CLI 副本、技能、审查子代理）通过 `.trellis/tiny/manifest.json` 记录内容哈希。未改动的文件会在升级前备份到 `.trellis/tiny/.backup-<time>/` 再更新；被手动修改过的文件会让升级停下，直到你明确传入 `--force`（备份后覆盖）或 `--keep`（保留本地修改）。
 - 你主动删除的技能或审查子代理文件保持删除状态；被删除的 tiny-trellis 自身代码会自动恢复。旧版本退役的文件会移入备份目录，并清理因此变空的父目录。

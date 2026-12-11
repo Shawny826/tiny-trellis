@@ -1,6 +1,6 @@
 ---
 name: tt-task
-description: Create a cross-session task in .trellis/tasks/. Use when work likely won't finish in this session.
+description: 在 .trellis/tasks/ 中创建跨会话任务 — Create a cross-session task in .trellis/tasks/. Use when work likely won't finish in this session.
 ---
 
 # Start a cross-session task

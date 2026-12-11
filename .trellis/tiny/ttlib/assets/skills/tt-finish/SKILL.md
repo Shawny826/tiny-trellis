@@ -1,6 +1,6 @@
 ---
 name: tt-finish
-description: Wrap up completed work or close or abandon a cross-session task. Use when a change is ready to finish, when a cross-session task's acceptance criteria are met, or when the user asks to finish, wrap up, or abandon work.
+description: 收尾已完成改动或关闭/放弃跨会话任务 — Wrap up completed work or close or abandon a cross-session task. Use when a change is ready to finish, when a cross-session task's acceptance criteria are met, or when the user asks to finish, wrap up, or abandon work.
 ---
 
 # Finish work or close a task

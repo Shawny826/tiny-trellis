@@ -1,6 +1,6 @@
 ---
 name: tt-grillme
-description: Interview the user about a plan or design, one branch at a time, until both sides understand it the same way. Started by the user when they want a plan stress-tested before work begins.
+description: 按分支逐项追问并推敲方案 — Interview the user about a plan or design, one branch at a time, until both sides understand it the same way. Started by the user when they want a plan stress-tested before work begins.
 disable-model-invocation: true
 ---
 

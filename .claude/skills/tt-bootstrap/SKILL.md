@@ -1,6 +1,6 @@
 ---
 name: tt-bootstrap
-description: Write the first project specs and the knowledge index from the repository itself. Started by the user, usually once after installing tiny-trellis.
+description: 初始化首批项目规范与知识索引 — Write the first project specs and the knowledge index from the repository itself. Started by the user, usually once after installing tiny-trellis.
 disable-model-invocation: true
 ---
 

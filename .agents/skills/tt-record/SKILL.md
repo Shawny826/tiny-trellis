@@ -1,6 +1,6 @@
 ---
 name: tt-record
-description: Record project knowledge in .trellis/spec/. Use when the user confirms a decision that later work must follow, when a fix teaches a lesson worth keeping (a root cause, a trap to avoid), or when an earlier rule is replaced.
+description: 将已确认决定或修复经验记入项目规范 — Record project knowledge in .trellis/spec/. Use when the user confirms a decision that later work must follow, when a fix teaches a lesson worth keeping (a root cause, a trap to avoid), or when an earlier rule is replaced.
 ---
 
 # Record knowledge

@@ -31,8 +31,14 @@ class SkillSourceTest(unittest.TestCase):
             fields = frontmatter((ASSETS / "skills" / name / "SKILL.md").read_text("utf-8"))
             self.assertEqual(set(fields), {"name", "description"}, name)
             self.assertEqual(fields["name"], name)
-            self.assertLess(len(fields["description"]), CLAUDE_DESCRIPTION_LIMIT, name)
-            self.assertLess(len(fields["description"]), DSH_DESCRIPTION_LIMIT, name)
+            desc = fields["description"]
+            self.assertLess(len(desc), CLAUDE_DESCRIPTION_LIMIT, name)
+            self.assertLess(len(desc), DSH_DESCRIPTION_LIMIT, name)
+            self.assertNotIn(": ", desc, name)
+            self.assertIn(" — ", desc, name)
+            zh_part, en_part = desc.split(" — ", 1)
+            self.assertTrue(any("\u4e00" <= ch <= "\u9fff" for ch in zh_part), name)
+            self.assertTrue(any("A" <= ch <= "Z" or "a" <= ch <= "z" for ch in en_part), name)
 
     def test_every_mentioned_skill_exists(self):
         texts = [(ASSETS / "agents-block.md").read_text("utf-8")]

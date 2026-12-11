@@ -1,6 +1,6 @@
 ---
 name: tt-digest
-description: Distill old material into current specs, one topic at a time. The material is upstream Trellis tasks listed in .trellis/spec/upstream-tasks.md, old journals, or text the user provides. Started by the user.
+description: 将旧任务与旧日志整理进当前规范 — Distill old material into current specs, one topic at a time. The material is upstream Trellis tasks listed in .trellis/spec/upstream-tasks.md, old journals, or text the user provides. Started by the user.
 disable-model-invocation: true
 ---
 

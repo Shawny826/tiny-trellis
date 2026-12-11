@@ -1,6 +1,6 @@
 ---
 name: tt-review
-description: Get an independent review of a high-risk change (public interface, data migration, security, bulk deletion), or whenever the user asks for one. Dispatches the tiny_trellis_reviewer subagent and acts on its findings.
+description: 派发审查子代理对高风险改动做独立审查 — Get an independent review of a high-risk change (public interface, data migration, security, bulk deletion), or whenever the user asks for one. Dispatches the tiny_trellis_reviewer subagent and acts on its findings.
 ---
 
 # Independent review

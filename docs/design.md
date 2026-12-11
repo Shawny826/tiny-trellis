@@ -454,6 +454,8 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 新增 DeepSeek Harness（`--dsh`，基准版本 `0.2.2-rc.5`）原生支持：项目侧写入 `.dsh/skills/tt-*/SKILL.md`（仅用户技能带 `disable-model-invocation: true`，遵循 500 字符描述上限）；生命周期 Hook 通过零依赖 ESM Cordis 插件包 `@tiny-trellis/dsh-plugin` 实现按工作区动态触发 `SessionStart`（含压缩后恢复、跳过子代理）与 `Stop`（含 `stop_hook_active` 防死循环），`tt install` 镜像至 `~/.tiny-trellis/dsh-plugin/` 且不自动修改 `$DSH_HOME`，由 `tt init --dsh` / `tt status` 只读检测并给出注册指引（2026-12-09）。
 
 由最后一条推出、尚待确认的两点：
+- 已初始化项目的交互式平台增减与行内多选 TUI（2026-12-09 / 2026-12-10）：在已有 `.trellis/tiny/config.json` 的项目中直接运行交互式无平台参数的 `tt init`（非 `--yes` / `--dry-run`）时，先检测本机平台并弹出选择菜单（区分标注 `[已启用]` 与新发现的 `[本机检测到]`，直接回车默认选中「已启用 + 本机新检测到」）；交互菜单升级为仅依赖 Python 标准库（Windows `msvcrt` + 控制台 VT 模式、POSIX `termios`/`tty` + ANSI 重绘）的行内多选复选框（`↑`/`↓` 移动、`Space` 勾选/取消、`a` 全选、`Enter` 确认、`Esc` 取消，不支持原始模式或 `TT_PLAIN_PROMPT=1` 时自动回退到数字输入）。`tt update`、显式平台参数（增量合并）、`--yes`、`--dry-run` 与非交互环境均不弹窗并沿用原行为。取消勾选平台时，除受管文件由 `ownership.py` 自动退役备份外，同时摘除对应 Hook 文件中 `tiny-trellis` 条目（保留用户自定义配置，变空则删除文件与空父目录）、移除 `CLAUDE.md`/`.claude/CLAUDE.md` 中由 `tt` 写入的导入行（变空则删除）并在对应 Hook 文件已不存在时清理 `.git/info/exclude` 对应行。
+- 技能 `description` 中英双语格式（2026-12-10）：10 个 `tt-*` 技能的 `SKILL.md` frontmatter `description` 统一采用 `<简短中文摘要> — <English trigger>` 双语格式（总长 `< 500` 字符、不含未转义 `: `），使各平台 `/` 斜杠命令列表直接展示中文用途，同时保留英文触发条件与英文技能正文。
 
 - 每轮检查只运行项目登记的检查脚本，项目没有登记时不安装结束 hook。原先设想的硬规则清单、20 条上限和规则编号全部取消。
 - 受管块以项目 `AGENTS.md` 为唯一载体，Claude Code 通过 `CLAUDE.md`（默认 `.claude/CLAUDE.md`）中的导入行读取。
