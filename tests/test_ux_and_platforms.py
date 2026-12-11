@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import datetime
 import io
 import json
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +18,14 @@ from support import SOURCE_PACKAGE, SOURCE_ROOT, SOURCE_SCRIPT, RepoTestCase, ma
 
 from ttlib.i18n import resolve_lang, set_lang
 from ttlib.install import InitOptions, _prompt_platforms, init, update
+
+
+def _wait_for_next_second() -> None:
+    """Wait until the wall clock enters a new second, so the next backup folder,
+    named by the second, cannot collide with one made just before."""
+    start = datetime.datetime.now().replace(microsecond=0)
+    while datetime.datetime.now().replace(microsecond=0) == start:
+        time.sleep(0.02)
 
 
 class Python39SyntaxTest(unittest.TestCase):
@@ -328,6 +338,8 @@ class ReconfigurePlatformsTest(RepoTestCase):
         self.assertIn("remove .agents/hooks.json", out)
 
         # Now switch from Claude Code to Generic: .claude/ should be completely removed.
+        # Both inits retire files, and backups are named by the second.
+        _wait_for_next_second()
         code, out, _ = self.run_interactive_init("claude", "5")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.config()["platforms"], ["generic"])

@@ -215,3 +215,12 @@
 - Review: independent
 - Task: .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md
 - Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-11 14:34
+- Reason: 修复 CI：测试在快机器上两次 init 撞同一秒备份名；Linux runner 固定 ubuntu-24.04 以保留 Python 3.9
+- Changed: .github/workflows/test.yml, tests/test_ux_and_platforms.py
+- Verify: `python -m unittest discover -s tests -p "test_ux_and_platforms.py"` — exit 0 — OK
+- Checks: no project checks registered
+- Review: self
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: e0ce3ff (with uncommitted changes)
