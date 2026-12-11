@@ -1,0 +1,10 @@
+# Upstream release watch
+
+- The weekly and manual GitHub Actions runs compare upstream git tag names with `.github/upstream-watch.json`. The baseline is a set of evaluated names. Include prereleases, non-version names, and later patches on older lines when they appear. An open reminder covers exactly one repository and one set of unseen tag names.
+- When a reminder arrives, run `python .github/scripts/upstream_watch.py --dry-run` from the repository root to confirm the current upstream tags, release-note links, and planned issue title. If it exits non-zero, investigate the reported failure before recording a tag as evaluated. Use the Trellis changelog or the mini-trellis release notes and changelog, and verify relevant behavior against upstream source and this checkout.
+- Write one English research note per round under `.trellis/spec/research/`, with a heading per version and a source reference, an `adopt`, `watch`, or `reject` verdict, its reason, and the affected tt files for each change item. Evaluate against context cost, reliable spec discovery, and compatibility. Link the note from the spec index.
+- Record the maintainer's selections in the note. List each adopted item as its own follow-up change or task. Keep implementation of those items in their follow-ups.
+- Advance the baseline by the evaluated tag names in the same change as the note. Preserve previously evaluated names and leave tags outside the round unseen. Store UTF-8 tag names as JSON strings. If a tag contains non-UTF-8 bytes, store its complete Git ref name after `refs/tags/` as hexadecimal in a `{"raw_hex":"..."}` entry. The displayed `\xNN` sequences identify the original bytes. Use a second dry run to verify the remaining set before the maintainer publishes the change.
+- For the first deployment on the default branch, the maintainer runs the workflow twice in sequence and records the two run results and the reminder link. The first successful run should create one mini-trellis issue for `v0.5.0-rc.1`. The second should skip the matching open issue while the tag set stays the same.
+
+[Round 1 evaluation](research/upstream-watch-round-1.md)
