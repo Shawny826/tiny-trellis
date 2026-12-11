@@ -7,6 +7,7 @@
 - [repo-layout.md](repo-layout.md) — repository `src/` + `bin/` layout, launcher line endings, and self-hosted copy boundaries
 - [skill-authoring.md](skill-authoring.md) — source frontmatter, managed-block coverage, and invocation policy when adding or renaming skills
 - [testing.md](testing.md) — temporary Git repositories, installed CLI entry points, and the unittest matrix for end-to-end tests
+- [upstream-migration.md](upstream-migration.md) — hook ownership, direct-call vs manual-review classification, and backslash rules when changing the upstream Trellis migration
 - [upstream-watch.md](upstream-watch.md) — evaluate release reminders, record follow-ups, and advance the tag baseline
 - [workflow-recording.md](workflow-recording.md) — content snapshots, checks, verification, and journal order when changing `finish` or status reporting
 

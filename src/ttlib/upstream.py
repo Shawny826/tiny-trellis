@@ -7,14 +7,12 @@ the manifest. Upstream hook commands have the form `<python> [flags] <script pat
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .errors import TinyError
 from .files import read_exact
-
-PYTHON_PROGRAM = re.compile(r"(python[0-9.]*|py)(\.exe)?")
+from .hookcommand import command_kind, path_key
 
 MANIFEST = ".trellis/.template-hashes.json"
 UPSTREAM_MARKERS = (MANIFEST, ".trellis/workflow.md", ".trellis/scripts/task.py")
@@ -25,12 +23,12 @@ CONTENT_PREFIXES = (
 )
 KEPT_PREFIXES = (".trellis/spec/", ".trellis/tasks/", ".trellis/workspace/", ".trellis/tiny/",
                  ".trellis/archive/")
-SCRUBBED_JSON = (".claude/settings.json", ".codex/hooks.json")
+CLAUDE_SETTINGS = ".claude/settings.json"
+SCRUBBED_JSON = (CLAUDE_SETTINGS, ".codex/hooks.json")
 AGENTS_FILE = "AGENTS.md"
 LEFT_AS_IS = (".codex/config.toml",)
 BLOCK_START = "<!-- TRELLIS:START -->"
 BLOCK_END = "<!-- TRELLIS:END -->"
-STATUSLINE_SCRIPT = ".claude/hooks/statusline.py"
 LEFTOVER_FOLDERS = (".claude/agents", ".claude/commands", ".claude/skills", ".claude/hooks",
                     ".codex/agents", ".codex/hooks", ".agents/skills")
 
@@ -66,25 +64,46 @@ def manifest_paths(root: Path) -> list:
         pure = PurePosixPath(item)
         if pure.is_absolute() or ".." in pure.parts or "\\" in item:
             raise TinyError(f"{MANIFEST} lists a path outside the project: {item!r}")
+        if not item or item == "." or pure.as_posix() != item:
+            raise TinyError(f"{MANIFEST} lists a non-canonical path: {item!r}")
     return paths
+
+
+def is_archivable_path(path: str) -> bool:
+    """Whether a manifest path is in the scope this migration archives when present."""
+    key = path_key(path)
+    excluded = tuple(path_key(p) for p in (*SCRUBBED_JSON, AGENTS_FILE, *LEFT_AS_IS))
+    content = tuple(path_key(p) for p in CONTENT_PREFIXES)
+    kept = tuple(path_key(p) for p in KEPT_PREFIXES)
+    return key not in excluded and key.startswith(content) and not key.startswith(kept)
+
+
+def owned_paths(paths: list) -> set:
+    """Manifest paths this migration archives when present, whether or not they still exist."""
+    return {item for item in paths if is_archivable_path(item)}
 
 
 def classify(root: Path, paths: list) -> Inventory:
     """Sort the manifest. Files this migration does not handle, such as other platforms'
     (foreign), are left in place and reported."""
     moves, scrubbed, left, missing, foreign = [], [], [], [], []
+    scrubbed_keys = {path_key(p) for p in (*SCRUBBED_JSON, AGENTS_FILE)}
+    left_keys = {path_key(p) for p in LEFT_AS_IS}
     for item in paths:
+        key = path_key(item)
         if not (root / item).exists():
             missing.append(item)
-        elif item in SCRUBBED_JSON or item == AGENTS_FILE:
+        elif key in scrubbed_keys:
             scrubbed.append(item)
-        elif item in LEFT_AS_IS:
+        elif key in left_keys:
             left.append(item)
-        elif item.startswith(CONTENT_PREFIXES) and not item.startswith(KEPT_PREFIXES):
+        elif is_archivable_path(item):
             moves.append(item)
         else:
             foreign.append(item)
-    extras = [item for item in EXTRA_METADATA if (root / item).is_file() and item not in moves]
+    move_keys = {path_key(item) for item in moves}
+    extras = [item for item in EXTRA_METADATA
+              if (root / item).is_file() and path_key(item) not in move_keys]
     return Inventory(moves + extras, scrubbed, left, missing, foreign)
 
 
@@ -106,11 +125,11 @@ def leftovers(root: Path, manifest: list) -> list:
     return sorted(found)
 
 
-def scrub_hooks(text: str, moved: set, label: str) -> tuple:
-    """Remove hook handlers (and the status line) that run a moved upstream script.
+def scrub_hooks(text: str, owned: set, label: str, root: Path) -> tuple:
+    """Remove hook handlers (and the status line) that directly run an owned upstream script.
 
-    Returns the new text and a list of the removed entries; the text is unchanged
-    when nothing was removed."""
+    Returns the new text, a list of (removed_entry, matched_script) pairs, and a list of
+    entries kept verbatim for manual review. The text is unchanged when nothing was removed."""
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
@@ -118,28 +137,24 @@ def scrub_hooks(text: str, moved: set, label: str) -> tuple:
             from error
     if not isinstance(data, dict):
         raise TinyError(f"{label} must contain a JSON object")
-    removed, unclear = [], []
+    removed, review = [], []
     result = dict(data)
     if isinstance(data.get("hooks"), dict):
-        hooks, removed, unclear = _scrub_events(data["hooks"], moved)
+        hooks, removed, review = _scrub_events(data["hooks"], owned, root)
         result.pop("hooks")
         if hooks:
             result["hooks"] = hooks
-    status = data.get("statusLine")
-    status_kind = _command_kind(status, moved & {STATUSLINE_SCRIPT})
-    if status_kind == "upstream":
-        result.pop("statusLine")
-        removed.append({"statusLine": status})
-    elif status_kind == "unclear":
-        unclear.append(status)
-    if unclear:
-        commands = "\n".join(f"  {entry.get('command')}" for entry in unclear)
-        raise TinyError(f"{label} has hooks that run an upstream script without a Python "
-                        f"interpreter, so it is unclear whether they are upstream's:\n{commands}\n"
-                        "Remove or change them by hand, then run init --migrate again.")
+    if path_key(label) == path_key(CLAUDE_SETTINGS):
+        status = data.get("statusLine")
+        status_kind, status_script = command_kind(status, owned, root)
+        if status_kind == "upstream":
+            result.pop("statusLine")
+            removed.append(({"statusLine": status}, status_script))
+        elif status_kind == "review":
+            review.append({"statusLine": status})
     if not removed:
-        return text, []
-    return json.dumps(result, indent=2, ensure_ascii=False) + "\n", removed
+        return text, [], review
+    return json.dumps(result, indent=2, ensure_ascii=False) + "\n", removed, review
 
 
 def scrub_agents_block(text: str) -> tuple:
@@ -167,8 +182,8 @@ def scrub_agents_block(text: str) -> tuple:
     return new_text, removed
 
 
-def _scrub_events(hooks: dict, moved: set) -> tuple:
-    kept_events, removed, unclear = {}, [], []
+def _scrub_events(hooks: dict, owned: set, root: Path) -> tuple:
+    kept_events, removed, review = {}, [], []
     for event, groups in hooks.items():
         if not isinstance(groups, list):
             kept_events[event] = groups
@@ -179,28 +194,14 @@ def _scrub_events(hooks: dict, moved: set) -> tuple:
             if not isinstance(handlers, list):
                 kept_groups.append(group)
                 continue
-            kinds = [(h, _command_kind(h, moved)) for h in handlers]
-            removed += [{"event": event, "matcher": group.get("matcher"), "handler": h}
-                        for h, kind in kinds if kind == "upstream"]
-            unclear += [h for h, kind in kinds if kind == "unclear"]
-            rest = [h for h, kind in kinds if kind != "upstream"]
+            classified = [(h, *command_kind(h, owned, root)) for h in handlers]
+            removed += [({"event": event, "matcher": group.get("matcher"), "handler": h}, script)
+                        for h, kind, script in classified if kind == "upstream"]
+            review += [{"event": event, "matcher": group.get("matcher"), "handler": h}
+                       for h, kind, _ in classified if kind == "review"]
+            rest = [h for h, kind, _ in classified if kind != "upstream"]
             if rest:
                 kept_groups.append({**group, "hooks": rest})
         if kept_groups:
             kept_events[event] = kept_groups
-    return kept_events, removed, unclear
-
-
-def _command_kind(entry: object, moved: set) -> str:
-    """"upstream" when a Python interpreter runs a moved upstream script, the form upstream
-    writes; "unclear" when the last token is such a script but the first is not Python
-    (it might be a user's own hook); "other" otherwise."""
-    command = entry.get("command") if isinstance(entry, dict) else None
-    if not isinstance(command, str) or not command.strip():
-        return "other"
-    tokens = command.split()
-    script = tokens[-1].strip("\"'").replace("\\", "/")
-    if not any(script == path or script.endswith("/" + path) for path in moved):
-        return "other"
-    program = tokens[0].strip("\"'").replace("\\", "/").rsplit("/", 1)[-1].lower()
-    return "upstream" if PYTHON_PROGRAM.fullmatch(program) else "unclear"
+    return kept_events, removed, review

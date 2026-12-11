@@ -152,7 +152,7 @@ Commit or stash your work first, then run `tt init` as usual (or `tt init --dry-
 
 Nothing is deleted. Working from upstream's `.trellis/.template-hashes.json` (version 2):
 - Upstream-installed files move into `.trellis/archive/upstream-<time>/` under their original relative paths.
-- Upstream hooks and `statusLine` are removed from `.claude/settings.json` and `.codex/hooks.json`, and `TRELLIS:START`…`TRELLIS:END` is removed from `AGENTS.md`; everything removed is recorded verbatim in `MIGRATION.md`.
+- Direct upstream hook calls owned by the manifest (including calls with ordinary arguments or whose upstream script is already missing) are removed from `.claude/settings.json` and `.codex/hooks.json`, upstream `statusLine` is removed from `.claude/settings.json` only (`.codex/hooks.json` is scrubbed for hooks only), and `TRELLIS:START`…`TRELLIS:END` is removed from `AGENTS.md`; everything removed is recorded verbatim in `MIGRATION.md`. Hooks (and `.claude/settings.json` `statusLine`) that only mention an upstream script or combine it with other shell commands are kept verbatim and listed under `Kept for manual review` in `MIGRATION.md`.
 - `.trellis/spec/`, `.trellis/tasks/`, and `.trellis/workspace/` stay in place, with old tasks indexed in `.trellis/spec/upstream-tasks.md`.
 
 ## Commands

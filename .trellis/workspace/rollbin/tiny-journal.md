@@ -113,6 +113,30 @@
 - Review: independent
 - Commit: 188689a (with uncommitted changes)
 
+## 2026-12-09 18:13
+- Reason: Allow interactive tt init on initialized projects to detect and add/remove platforms with hook, CLAUDE.md import, and exclude cleanup (updated .trellis/spec/platforms-and-ux.md, docs/design.md, READMEs)
+- Changed: .trellis/spec/platforms-and-ux.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/hookconfig.py, .trellis/tiny/ttlib/install.py, .trellis/tiny/ttlib/managed.py, .trellis/tiny/ttlib/ownership.py, README.md, README.zh.md, docs/design.md, src/ttlib/hookconfig.py, src/ttlib/install.py, src/ttlib/managed.py, src/ttlib/ownership.py, tests/test_managed.py, tests/test_ux_and_platforms.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK (skipped=1)
+- Checks: no project checks registered
+- Review: self
+- Commit: 0c243cc (with uncommitted changes)
+
+## 2026-12-10 09:58
+- Reason: Upgrade interactive tt init platform selector to a zero-dependency inline checkbox TUI (arrow keys + Space + Enter) with plain-text fallback (updated src/ttlib/tui.py, src/ttlib/install.py, tests/test_tui.py, READMEs, docs/design.md, .trellis/spec/platforms-and-ux.md)
+- Changed: .trellis/spec/platforms-and-ux.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/install.py, .trellis/tiny/ttlib/tui.py, README.md, README.zh.md, docs/design.md, src/ttlib/install.py, src/ttlib/tui.py, tests/test_tui.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK (skipped=1)
+- Checks: no project checks registered
+- Review: self
+- Commit: 0c243cc (with uncommitted changes)
+
+## 2026-12-10 10:24
+- Reason: Add concise Chinese summaries ahead of English triggers in all 10 SKILL.md descriptions and update .trellis/spec/platforms-and-ux.md, docs/design.md, and tests/test_skills.py
+- Changed: .agents/skills/tt-bootstrap/SKILL.md, .agents/skills/tt-brainstorm/SKILL.md, .agents/skills/tt-continue/SKILL.md, .agents/skills/tt-digest/SKILL.md, .agents/skills/tt-finish/SKILL.md, .agents/skills/tt-grillme/SKILL.md, .agents/skills/tt-record/SKILL.md, .agents/skills/tt-review/SKILL.md, .agents/skills/tt-status/SKILL.md, .agents/skills/tt-task/SKILL.md, .claude/skills/tt-bootstrap/SKILL.md, .claude/skills/tt-brainstorm/SKILL.md, .claude/skills/tt-continue/SKILL.md, .claude/skills/tt-digest/SKILL.md, .claude/skills/tt-finish/SKILL.md, .claude/skills/tt-grillme/SKILL.md, .claude/skills/tt-record/SKILL.md, .claude/skills/tt-review/SKILL.md, .claude/skills/tt-status/SKILL.md, .claude/skills/tt-task/SKILL.md, .dsh/skills/tt-bootstrap/SKILL.md, .dsh/skills/tt-brainstorm/SKILL.md, .dsh/skills/tt-continue/SKILL.md, .dsh/skills/tt-digest/SKILL.md, .dsh/skills/tt-finish/SKILL.md, .dsh/skills/tt-grillme/SKILL.md, .dsh/skills/tt-record/SKILL.md, .dsh/skills/tt-review/SKILL.md, .dsh/skills/tt-status/SKILL.md, .dsh/skills/tt-task/SKILL.md, .trellis/spec/platforms-and-ux.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/skills/tt-bootstrap/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-brainstorm/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-continue/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-digest/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-finish/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-grillme/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-record/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-review/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-status/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-task/SKILL.md, docs/design.md, src/ttlib/assets/skills/tt-bootstrap/SKILL.md, src/ttlib/assets/skills/tt-brainstorm/SKILL.md, src/ttlib/assets/skills/tt-continue/SKILL.md, src/ttlib/assets/skills/tt-digest/SKILL.md, src/ttlib/assets/skills/tt-finish/SKILL.md, src/ttlib/assets/skills/tt-grillme/SKILL.md, src/ttlib/assets/skills/tt-record/SKILL.md, src/ttlib/assets/skills/tt-review/SKILL.md, src/ttlib/assets/skills/tt-status/SKILL.md, src/ttlib/assets/skills/tt-task/SKILL.md, tests/test_skills.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK (skipped=1)
+- Checks: no project checks registered
+- Review: self
+- Commit: 0c243cc (with uncommitted changes)
+
 ## 2026-12-10 10:33
 - Reason: Document upgrade, finish, skill, and test conventions in managed-files.md, workflow-recording.md, skill-authoring.md, and testing.md, and link them and both research notes from index.md.
 - Changed: .trellis/spec/index.md, .trellis/spec/managed-files.md, .trellis/spec/skill-authoring.md, .trellis/spec/testing.md, .trellis/spec/workflow-recording.md
@@ -120,3 +144,74 @@
 - Checks: no project checks registered
 - Review: self
 - Commit: 0c243cc (with uncommitted changes)
+
+## 2026-12-10 11:13
+- Reason: Correct the test line references in managed-files.md and skill-authoring.md to match the published test definitions.
+- Changed: .trellis/spec/managed-files.md, .trellis/spec/skill-authoring.md
+- Verify: `git grep -Fq '[Marker and CRLF tests](../../tests/test_managed.py#L23)' HEAD -- .trellis/spec/managed-files.md && git grep -Fq '[Coverage test](../../tests/test_skills.py#L44)' HEAD -- .trellis/spec/skill-authoring.md && git grep -Fq '[Platform installation tests](../../tests/test_skills.py#L50)' HEAD -- .trellis/spec/skill-authoring.md` — exit 0 — no output
+- Checks: no project checks registered
+- Review: self
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-10 17:01
+- Reason: Add the weekly upstream tag watch (script, baseline, workflow, tests) as an intermediate step of the upstream watch task; independent review still pending
+- Changed: .github/scripts/upstream_watch.py, .github/upstream-watch.json, .github/workflows/upstream-watch.yml, .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md, tests/test_upstream_watch.py
+- Verify: `python -m unittest discover -s tests -p test_upstream_watch.py` — exit 0 — OK
+- Checks: no project checks registered
+- Review: self
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-10 17:52
+- Reason: Record independent review and targeted verification of the upstream tag watch
+- Changed: .github/scripts/upstream_watch.py, .github/scripts/upstream_watch_core.py, .github/scripts/upstream_watch_io.py, .github/workflows/upstream-watch.yml, .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md, tests/test_upstream_watch.py, tests/test_upstream_watch_flow.py
+- Verify: `python -m unittest discover -s tests -p 'test_upstream_watch*.py' && python .github/scripts/upstream_watch.py --dry-run` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-10 17:56
+- Reason: Record the first evaluation in .trellis/spec/research/upstream-watch-round-1.md and the procedure in .trellis/spec/upstream-watch.md, index both, and advance .github/upstream-watch.json through mini-trellis v0.4.6
+- Changed: .github/upstream-watch.json, .trellis/spec/index.md, .trellis/spec/research/upstream-watch-round-1.md, .trellis/spec/upstream-watch.md, .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Verify: `python -m unittest discover -s tests -p 'test_upstream_watch*.py' && python .github/scripts/upstream_watch.py --dry-run` — exit 0 — OK
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-11 09:26
+- Reason: Record the maintainer selections and implementation approval gate in the research note and active task for Claude Code handoff
+- Changed: .trellis/spec/research/upstream-watch-round-1.md, .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md, .trellis/workspace/rollbin/tiny-journal.md
+- Verify: `python -B -c 'from pathlib import Path; note = Path(".trellis/spec/research/upstream-watch-round-1.md").read_text(encoding="utf-8"); task = Path(".trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md").read_text(encoding="utf-8"); assert note.count(" | adopt | ") == 2; assert "1. **Clean up registrations for missing legacy hook scripts.**" in note; assert "2. **Recognize direct legacy hook calls with script arguments.**" in note; assert "explicit maintainer approval before implementation" in note; assert "Wait for explicit maintainer approval before implementing either change" in task; assert "v0.5.0-rc.1" in task and "second run" in task; print("Two distinct follow-ups and implementation approval recorded. GitHub acceptance remains listed.")'` — exit 0 — Two distinct follow-ups and implementation approval recorded. GitHub acceptance remains listed.
+- Checks: no project checks registered
+- Review: self
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-11 10:53
+- Reason: Migration change 1 (mini-trellis v0.4.6 follow-up): manifest-owned hook and statusLine registrations are removed even when the script is already missing, with exact project-relative path ownership and a quote-aware hook command parser
+- Changed: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md, .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/hookcommand.py, .trellis/tiny/ttlib/migrate.py, .trellis/tiny/ttlib/upstream.py, README.md, README.zh.md, docs/design.md, src/ttlib/hookcommand.py, src/ttlib/migrate.py, src/ttlib/upstream.py, tests/test_migrate.py, tests/test_upstream_hooks.py
+- Verify: `python -m unittest discover -s tests -p test_migrate.py && python -m unittest discover -s tests -p test_upstream_hooks.py` — exit 0 — OK (skipped=1)
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-11 11:50
+- Reason: Migration change 2 (mini-trellis v0.4.6 follow-up): direct legacy hook calls with ordinary arguments are removed; other hooks that mention an owned script are kept verbatim and listed under Kept for manual review instead of stopping the migration
+- Changed: .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/hookcommand.py, .trellis/tiny/ttlib/migrate.py, .trellis/tiny/ttlib/upstream.py, README.md, README.zh.md, docs/design.md, src/ttlib/hookcommand.py, src/ttlib/migrate.py, src/ttlib/upstream.py, tests/test_migrate.py, tests/test_upstream_hooks.py
+- Verify: `python -m unittest discover -s tests` — exit 0 — OK (skipped=2)
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md
+- Commit: c2097cf (with uncommitted changes)
+
+## 2026-12-11 11:52
+- Reason: Close the migration hook cleanup task: record the rules in .trellis/spec/upstream-migration.md (linked from .trellis/spec/index.md) and the final acceptance check in the task file
+- Changed: .trellis/spec/index.md, .trellis/spec/upstream-migration.md, .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md
+- Verify: none — Docs-only: spec, index, and task file; code was verified by the change 2 finish (full suite OK)
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-11-migration-hook-cleanup-follow-ups-from-mini-trellis-v0-4-6.md
+- Commit: c2097cf (with uncommitted changes)

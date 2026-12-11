@@ -152,7 +152,7 @@ tt update
 
 迁移过程不会删除任何文件，完全依据上游的 `.trellis/.template-hashes.json`（版本 2）执行：
 - 上游安装的文件按原相对路径移入 `.trellis/archive/upstream-<time>/`。
-- 从 `.claude/settings.json` 和 `.codex/hooks.json` 中移除上游 Hook 与 `statusLine`，并从 `AGENTS.md` 中移除 `TRELLIS:START`…`TRELLIS:END` 受管块；所有摘除的内容都会原样记录在 `MIGRATION.md` 中。
+- 从 `.claude/settings.json` 和 `.codex/hooks.json` 中移除清单归属的上游直接 Hook 调用（包括带普通参数或对应上游脚本已缺失的条目），仅对 `.claude/settings.json` 移除清单归属的 `statusLine`（`.codex/hooks.json` 只清理 Hook），并从 `AGENTS.md` 中移除 `TRELLIS:START`…`TRELLIS:END` 受管块；所有摘除的内容都会原样记录在 `MIGRATION.md` 中。仅提及上游脚本或与其他 Shell 命令组合的 Hook（以及 `.claude/settings.json` 中的 `statusLine`）会原样保留，并在 `MIGRATION.md` 的 `Kept for manual review` 节中列出。
 - `.trellis/spec/`、`.trellis/tasks/` 和 `.trellis/workspace/` 原地保留，旧任务会自动生成索引文件 `.trellis/spec/upstream-tasks.md`。
 
 ## 常用命令

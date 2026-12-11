@@ -310,8 +310,8 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 清单缺失，或不是版本 2 格式 | 停止，提示先用上游 CLI 执行 `trellis update` |
 | 清单里有 Claude Code 和 Codex 以外的平台文件，或其他本迁移不处理的文件 | 不中断迁移；原地不动，它们的 hook 和配置也不改，在输出和 `MIGRATION.md` 中逐个列出，并提示它们可能依赖已归档的上游脚本（如 `.trellis/scripts/`），那些平台上的 Trellis 可能因此失效（2026-11-19） |
 | 清单里位于上游目录的文件 | 移入归档目录；清单本身和 `.trellis/.version` 也一并移入 |
-| `.claude/settings.json`、`.codex/hooks.json` | 摘掉由 Python 解释器运行已移走脚本的 hook，以及上游的状态栏设置；其余键和用户自己的 hook 保留 |
-| hook 的最后一项是已移走的脚本，第一项却不是 Python | 看不出归属，停止并列出这条命令，请用户自己处理 |
+| `.claude/settings.json`、`.codex/hooks.json` | 摘掉由 Python 解释器直接运行清单归属脚本（位于本迁移归档范围内，即使脚本文件已缺失，允许携带普通参数或 Claude `command`+`args` 形式）的 hook，以及 `.claude/settings.json` 中对应的上游状态栏设置；脚本已缺失的条目在输出和 `MIGRATION.md` 中单独标注；其余键和用户自己的 hook（含不在清单中且文件缺失的）保留（2026-12-11） |
+| 提到清单归属脚本但不是直接 Python 调用的 hook（如组合命令、重定向、环境变量前缀、非 Python 命令、无法解析的引号或普通提及） | 原地原样保留，迁移继续执行；在输出和 `MIGRATION.md` 的 "Kept for manual review" 节中逐条列出，请用户按需手动处理（2026-12-11） |
 | `AGENTS.md` | 摘掉 `TRELLIS:START` 到 `TRELLIS:END` 之间的块，标记不成对时停止 |
 | `.codex/config.toml` | 不动；上游留下的两项设置不影响 tiny-trellis，记入 `MIGRATION.md` |
 | 名字以 `trellis` 开头、但不在清单里的平台文件 | 原地不动，在输出和 `MIGRATION.md` 中逐个列出，请用户判断 |
@@ -319,7 +319,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 上游的 `.trellis/.gitignore` 会忽略 `.agents/`、`*.tmp` 等路径，归档进 `.trellis/` 后部分文件会因此进不了 Git。所以归档目录里写入一个只有 `!*` 的 `.gitignore`，让其中的文件全部可以提交。
 
-**hook 归属的判断比上游更严。** 上游卸载时只看命令的最后一项是不是它的脚本，于是一条以脚本路径结尾的 `echo` 也会被当成上游的。实现中改为同时要求第一项是 Python 解释器，看不出归属时停下，不做猜测。
+**hook 归属的判断比上游更严，无法确认直接调用的条目改为留作人工复核（2026-12-11）。** 上游卸载时只看命令的最后一项是不是它的脚本，于是一条以脚本路径结尾的 `echo` 也会被当成上游的；早先实现要求第一项是 Python 解释器、最后一项是归属脚本，看不出归属时直接停止迁移。2026-12-11 经维护者确认调整为（来源：mini-trellis v0.4.6，调研见 `.trellis/spec/research/upstream-watch-round-1.md`）：直接调用支持跳过 Python 解释器选项并携带任意普通参数（含 Claude `command` + `args` 直接执行形式），且排除 shell 组合符、重定向、`$(`、反引号、未引号换行以及 `-c`/`-m`/`-`；凡提到清单归属脚本但不属于直接调用的命令（组合命令、嵌套调用、环境变量赋值、注释或普通提及、无法解析的引号等）不再中断迁移，而是与 2026-11-19 对其他平台文件的处理原则一致，原样保留并在命令输出与 `MIGRATION.md` 的 "Kept for manual review" 节中列出。接受的代价是：被保留但实际调用已归档脚本的 hook 在用户手动修改或移除前会继续报错。
+
+**hook 归属直接以清单为准，不要求脚本文件仍在磁盘上（2026-12-11）。** 此前把归属集合取自本次实际移走的文件，清单中登记但已被提前删除的脚本落入 `missing`，导致 `.claude/settings.json`（含 `statusLine`）和 `.codex/hooks.json` 中指向这些脚本的残留注册在迁移后继续存在、每次会话报错。参考 mini-trellis v0.4.6 的同类修复（调研见 `.trellis/spec/research/upstream-watch-round-1.md`），归属集合改为直接从清单按同一归档前缀范围（内容前缀减去保留前缀，Windows 上大小写不敏感）推导，与文件是否存在无关；其他平台与保留目录下的路径永不归属。与原有的 `..` 校验一致，清单中出现非规范路径（含 `.` 段、空段或末尾斜杠）也会直接停止迁移。命令解析（`src/ttlib/hookcommand.py`）先做一次感知引号的预处理，再交给开启标点拆分且关闭转义与注释字符的 POSIX `shlex` 拆词；预处理在引号外完成三件事：（1）词首的 `#` 视为 Bash 注释并丢弃，词中的 `#` 原样保留；（2）位于 Bash 特殊字符（空格与制表符、单双引号与反引号、`()`、`; & | < >` 以及 `#$*?[]{}!~`）之前的反斜杠按 Bash 转义处理，将该字符保留为字面字符，其余反斜杠不动；（3）以原生 Windows 绝对路径（盘符 `X:\` 或 UNC `\\`）开头的未加引号词按字面路径读取，其中的反斜杠保留为路径分隔符、特殊字符保留为普通字符，直到遇到空白或 `; & | < >` 为止。已知局限：对于非上游格式的 Windows 相对路径（如包含 `\[`），Bash 与 Windows 对反斜杠的解释存在歧义；上游写入的正斜杠相对路径不受影响。脚本路径归一化为项目相对路径后与归属集合精确匹配（去掉前导 `./`、`$CLAUDE_PROJECT_DIR/`、`${CLAUDE_PROJECT_DIR}/`、`%CLAUDE_PROJECT_DIR%/`，或解析位于项目根目录内的绝对路径；拒绝 `..`、其他变量及任意后缀匹配），仅 `.claude/settings.json` 的 `statusLine` 参与同一归属匹配（`.codex/hooks.json` 中的 `statusLine` 原样保留）。摘除脚本已缺失的注册时，命令输出和 `MIGRATION.md` 标题均追加 `(script already missing)`，条目本身仍原样记录；不在清单中的用户 hook 即使脚本文件缺失也原样保留。
 
 **迁移改为交互确认（2026-11-19）。** 原先必须显式加 `--migrate`，用户要先记住这个参数。现在普通的 `tt init` 检测到上游后列出与 `--dry-run` 相同的计划，再问一次 `[y/N]`，默认不执行。没有终端时不能提问，于是停止，`--migrate` 留作脚本里的免确认开关。Windows 上 NUL 设备也被 `isatty()` 判为终端，读到 EOF 时按"不执行"处理，并提示 `--migrate`。
 
@@ -452,10 +454,10 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 技能增至 10 个：新增模型与用户均可调用的 `tt-finish`，统一承载小任务收尾与跨会话任务关闭/放弃流程，`tt-continue` 的关闭步骤改为指向 `tt-finish`，`AGENTS.md` 受管块保留必做 `finish` 规则并指向 `tt-finish`；另新增仅用户调用的只读技能 `tt-status`，在会话内汇总 `status`、活跃任务 `task list` 与 `log -n 3` 看板（2026-12-03）。
 - 仓库顶层架构改为 `src/` + `bin/`（`src/ttlib/`、`src/tt.py`、`bin/tt`、`bin/tt.cmd`，根目录不再直放 CLI 脚本与源码包），保持 `.trellis/tiny/` 与 `~/.tiny-trellis/` 已安装运行时布局不变，并从本仓库工作树清理全部 TypeScript / 上游 Trellis 遗留文件与过期配置规则（2026-12-08）。
 - 新增 DeepSeek Harness（`--dsh`，基准版本 `0.2.2-rc.5`）原生支持：项目侧写入 `.dsh/skills/tt-*/SKILL.md`（仅用户技能带 `disable-model-invocation: true`，遵循 500 字符描述上限）；生命周期 Hook 通过零依赖 ESM Cordis 插件包 `@tiny-trellis/dsh-plugin` 实现按工作区动态触发 `SessionStart`（含压缩后恢复、跳过子代理）与 `Stop`（含 `stop_hook_active` 防死循环），`tt install` 镜像至 `~/.tiny-trellis/dsh-plugin/` 且不自动修改 `$DSH_HOME`，由 `tt init --dsh` / `tt status` 只读检测并给出注册指引（2026-12-09）。
-
-由最后一条推出、尚待确认的两点：
 - 已初始化项目的交互式平台增减与行内多选 TUI（2026-12-09 / 2026-12-10）：在已有 `.trellis/tiny/config.json` 的项目中直接运行交互式无平台参数的 `tt init`（非 `--yes` / `--dry-run`）时，先检测本机平台并弹出选择菜单（区分标注 `[已启用]` 与新发现的 `[本机检测到]`，直接回车默认选中「已启用 + 本机新检测到」）；交互菜单升级为仅依赖 Python 标准库（Windows `msvcrt` + 控制台 VT 模式、POSIX `termios`/`tty` + ANSI 重绘）的行内多选复选框（`↑`/`↓` 移动、`Space` 勾选/取消、`a` 全选、`Enter` 确认、`Esc` 取消，不支持原始模式或 `TT_PLAIN_PROMPT=1` 时自动回退到数字输入）。`tt update`、显式平台参数（增量合并）、`--yes`、`--dry-run` 与非交互环境均不弹窗并沿用原行为。取消勾选平台时，除受管文件由 `ownership.py` 自动退役备份外，同时摘除对应 Hook 文件中 `tiny-trellis` 条目（保留用户自定义配置，变空则删除文件与空父目录）、移除 `CLAUDE.md`/`.claude/CLAUDE.md` 中由 `tt` 写入的导入行（变空则删除）并在对应 Hook 文件已不存在时清理 `.git/info/exclude` 对应行。
 - 技能 `description` 中英双语格式（2026-12-10）：10 个 `tt-*` 技能的 `SKILL.md` frontmatter `description` 统一采用 `<简短中文摘要> — <English trigger>` 双语格式（总长 `< 500` 字符、不含未转义 `: `），使各平台 `/` 斜杠命令列表直接展示中文用途，同时保留英文触发条件与英文技能正文。
+
+由最后一条推出、尚待确认的两点：
 
 - 每轮检查只运行项目登记的检查脚本，项目没有登记时不安装结束 hook。原先设想的硬规则清单、20 条上限和规则编号全部取消。
 - 受管块以项目 `AGENTS.md` 为唯一载体，Claude Code 通过 `CLAUDE.md`（默认 `.claude/CLAUDE.md`）中的导入行读取。

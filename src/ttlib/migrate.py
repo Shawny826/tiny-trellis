@@ -13,10 +13,11 @@ from pathlib import Path
 
 from .errors import TinyError
 from .files import read_exact, read_optional, write_exact
+from .hookcommand import backtick_fence, format_command_code, path_key, single_line
 from .managed import line_ending
 from .project import Project, git
 from .upstream import (AGENTS_FILE, SCRUBBED_JSON, classify, leftovers, manifest_paths,
-                       scrub_agents_block, scrub_hooks)
+                       owned_paths, scrub_agents_block, scrub_hooks)
 
 ARCHIVE_ROOT = Path(".trellis") / "archive"
 ARCHIVE_GITIGNORE = "# Keep every archived upstream file in Git, even if a parent rule ignores it.\n!*\n"
@@ -30,6 +31,7 @@ class MigrationPlan:
     moves: tuple
     edits: dict
     removed: tuple
+    review: tuple
     notes: tuple
 
     def reader(self):
@@ -52,15 +54,15 @@ def plan_migration(project: Project, now: datetime.datetime, index_template: str
     if archive.exists():
         raise TinyError(f"{project.relative(archive)} already exists; run init again in a second")
     moves = tuple((project.root / item, archive / item) for item in inventory.moves)
-    edits, removed = _scrub_shared(project, inventory, set(inventory.moves))
+    edits, removed, review = _scrub_shared(project, inventory, owned_paths(manifest))
     knowledge, unreadable = _knowledge_edits(project, now, index_template)
     edits.update(knowledge)
-    notes = tuple(_notes(inventory, unreadable, unlisted))
-    report = (_report(project, moves, removed, notes, now) + _foreign_section(inventory.foreign)
-              + _unlisted_section(unlisted))
+    notes = tuple(_notes(inventory, unreadable, unlisted, review))
+    report = (_report(project, moves, removed, review, notes, now)
+              + _foreign_section(inventory.foreign) + _unlisted_section(unlisted))
     edits[archive / "MIGRATION.md"] = report
     edits[archive / ".gitignore"] = ARCHIVE_GITIGNORE
-    return MigrationPlan(archive, moves, edits, tuple(removed), notes)
+    return MigrationPlan(archive, moves, edits, tuple(removed), tuple(review), notes)
 
 
 def _foreign_section(foreign: list) -> str:
@@ -107,33 +109,54 @@ def describe(project: Project, plan: MigrationPlan) -> list:
     lines = [f"migrate: archive {len(plan.moves)} upstream file(s) into "
              f"{project.relative(plan.archive)}/"]
     lines += [f"migrate: remove {entry['summary']}" for entry in plan.removed]
+    lines += [f"migrate: keep for manual review: {entry['summary']}" for entry in plan.review]
     lines += [f"migrate: note: {note}" for note in plan.notes]
     return lines
 
 
-def _scrub_shared(project: Project, inventory, moved: set) -> tuple:
-    edits, removed = {}, []
+def _scrub_shared(project: Project, inventory, owned: set) -> tuple:
+    edits, removed, review = {}, [], []
+    missing = {path_key(item) for item in inventory.missing}
+    scrubbed_json = {path_key(p) for p in SCRUBBED_JSON}
+    agents_key = path_key(AGENTS_FILE)
     for item in inventory.scrubbed:
         path = project.root / item
         text = read_exact(path)
         new_text = text
-        if item in SCRUBBED_JSON:
-            new_text, entries = scrub_hooks(text, moved, item)
-            removed += [{"file": item, "summary": _summary(item, e), "detail": e} for e in entries]
-        elif item == AGENTS_FILE:
+        key = path_key(item)
+        if key in scrubbed_json:
+            new_text, entries, review_entries = scrub_hooks(text, owned, item, project.root)
+            for entry, script in entries:
+                removed.append({"file": item,
+                                "summary": _summary(item, entry, path_key(script) in missing),
+                                "detail": entry})
+            for entry in review_entries:
+                review.append({"file": item, "summary": _review_summary(item, entry),
+                               "detail": entry})
+        elif key == agents_key:
             new_text, block = scrub_agents_block(text)
             if block is not None:
                 removed.append({"file": item, "summary": "the Trellis block from AGENTS.md",
                                 "detail": block})
         if new_text != text:
             edits[path] = new_text
-    return edits, removed
+    return edits, removed, review
 
 
-def _summary(item: str, entry: dict) -> str:
+def _summary(item: str, entry: dict, missing_script: bool = False) -> str:
     if "statusLine" in entry:
-        return f"the Trellis status line from {item}"
-    return f"the {entry['event']} hook `{entry['handler'].get('command')}` from {item}"
+        text = f"the Trellis status line from {item}"
+    else:
+        event = single_line(str(entry["event"]))
+        text = f"the {event} hook {format_command_code(entry['handler'])} from {item}"
+    return f"{text} (script already missing)" if missing_script else text
+
+
+def _review_summary(item: str, entry: dict) -> str:
+    if "statusLine" in entry:
+        return f"the status line in {item}"
+    event = single_line(str(entry["event"]))
+    return f"the {event} hook {format_command_code(entry['handler'])} in {item}"
 
 
 def _knowledge_edits(project: Project, now: datetime.datetime, index_template: str) -> tuple:
@@ -203,8 +226,11 @@ def _task_line(project: Project, task_json: Path) -> tuple:
     return f"- [{title}]({link}) — {status}{created}", None
 
 
-def _notes(inventory, unreadable: list, unlisted: list) -> list:
+def _notes(inventory, unreadable: list, unlisted: list, review: list) -> list:
     notes = []
+    if review:
+        notes.append(f"{len(review)} hook(s) mention an upstream script and were kept for manual "
+                     "review (listed in MIGRATION.md)")
     if inventory.foreign:
         shown = ", ".join(inventory.foreign[:FOREIGN_SHOWN])
         more = (f", and {len(inventory.foreign) - FOREIGN_SHOWN} more"
@@ -216,7 +242,7 @@ def _notes(inventory, unreadable: list, unlisted: list) -> list:
     if unlisted:
         notes.append(f"{len(unlisted)} file(s) named trellis* are not in the upstream manifest "
                      "and were left in place; they are listed in MIGRATION.md for you to review")
-    if ".codex/config.toml" in inventory.left:
+    if any(path_key(item) == path_key(".codex/config.toml") for item in inventory.left):
         notes.append(".codex/config.toml was left as is; upstream's `project_doc_fallback_"
                      "filenames` and `[agents] max_depth = 1` do not affect tiny-trellis")
     if inventory.missing:
@@ -231,7 +257,19 @@ def _notes(inventory, unreadable: list, unlisted: list) -> list:
     return notes
 
 
-def _report(project: Project, moves: tuple, removed: list, notes: tuple,
+def _entry_blocks(entries: list) -> list:
+    lines = []
+    for entry in entries:
+        detail = entry["detail"]
+        body = (detail if isinstance(detail, str)
+                else json.dumps(detail, indent=2, ensure_ascii=False)).rstrip("\r\n")
+        fence = "markdown" if isinstance(detail, str) else "json"
+        ticks = backtick_fence(body, 3)
+        lines += [f"### {entry['summary']}", "", f"{ticks}{fence}", body, ticks, ""]
+    return lines
+
+
+def _report(project: Project, moves: tuple, removed: list, review: list, notes: tuple,
             now: datetime.datetime) -> str:
     lines = ["# Migration from Trellis", "",
              f"tiny-trellis replaced the upstream Trellis installation on {now:%Y-%m-%d %H:%M}. "
@@ -240,13 +278,12 @@ def _report(project: Project, moves: tuple, removed: list, notes: tuple,
              "## Moved into this folder", ""]
     lines += [f"- {project.relative(source)}" for source, _ in moves] or ["- (none)"]
     lines += ["", "## Removed from shared files", ""]
-    for entry in removed:
-        detail = entry["detail"]
-        body = detail if isinstance(detail, str) else json.dumps(detail, indent=2,
-                                                                  ensure_ascii=False)
-        fence = "markdown" if isinstance(detail, str) else "json"
-        lines += [f"### {entry['summary']}", "", f"```{fence}", body.rstrip("\r\n"), "```", ""]
-    if not removed:
-        lines += ["(none)", ""]
+    lines += _entry_blocks(removed) or ["(none)", ""]
+    if review:
+        lines += ["## Kept for manual review", "",
+                  "These hooks mention an upstream script that was archived (or was already "
+                  "missing); they were left unchanged and may fail until edited or removed by "
+                  "hand.", ""]
+        lines += _entry_blocks(review)
     lines += ["## Notes", "", *(f"- {note}" for note in notes), ""]
     return "\n".join(lines)
