@@ -113,7 +113,7 @@ If it does not appear, run `tt status` in a terminal — it shows the workflow d
 | `.trellis/spec/index.md` | Knowledge index template (only when the file doesn't exist) | Yes |
 | `AGENTS.md` | The managed block (only the content between the markers is replaced) | Yes |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` import line (or `@AGENTS.md` in root `CLAUDE.md` if one already exists) | Yes |
-| `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (on Antigravity and DeepSeek Harness, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
+| `.claude/agents/`, `.codex/agents/` | Reviewer subagent definitions (`tt` does not yet install a static agent file for Antigravity, and DeepSeek Harness `0.2.2-rc.5` has no static agent loader; on both, `tt-review` uses `.trellis/tiny/ttlib/assets/reviewer.md`) | Yes |
 | `.claude/skills/tt-*/`, `.dsh/skills/tt-*/`, `.agents/skills/tt-*/` | The ten skills (`.claude/skills/` for Claude Code; `.dsh/skills/` for DeepSeek Harness; `.agents/skills/` shared by Codex, Antigravity, and Generic) | Yes |
 | `.claude/settings.local.json`, `.codex/hooks.json`, `.agents/hooks.json` | Platform hooks (contain machine-specific paths; DeepSeek Harness uses the `@tiny-trellis/dsh-plugin` Cordis bundle installed in DSH instead) | No, excluded via `.git/info/exclude` |
 
@@ -176,6 +176,8 @@ python3 .trellis/tiny/tt.py check
 ```
 
 - `finish` runs project checks first, then the verification command. If either fails, nothing is recorded. Use `--no-verify "<reason>"` only when nothing is executable.
+- Pass `--task <file name>` whenever a journal entry belongs to a task, even if it is the only active task. Without it, `finish` infers a task only from task files changed in this interval, and otherwise leaves the entry unlinked.
+- Closing a task in `.trellis/tasks/` with `--review self` requires `--review-waived "<reason>"` (confirming that `tt-review` was offered and waived, or why the task was abandoned without review); small changes and intermediate `tt-continue` turns do not require it.
 - `finish` does not commit; it records the commit hash and working tree snapshot at that moment.
 
 ## Skills
@@ -185,9 +187,9 @@ The managed block in `AGENTS.md` keeps only the rules that always apply; detaile
 | Skill | Used for | Invoked by |
 |---|---|---|
 | `tt-brainstorm` | Settling an ambiguous request one question at a time | The agent, or you |
-| `tt-task` | Creating a cross-session task | The agent, or you |
-| `tt-continue` | Resuming and updating a cross-session task | The agent, or you |
-| `tt-finish` | Wrapping up completed work or closing/abandoning a cross-session task | The agent, or you |
+| `tt-task` | Creating a task file for complex multi-step or cross-session work | The agent, or you |
+| `tt-continue` | Resuming and updating an active task | The agent, or you |
+| `tt-finish` | Wrapping up completed work or closing/abandoning a task (proposes `tt-review` before closing) | The agent, or you |
 | `tt-review` | Independent review of a high-risk change through a reviewer subagent | The agent, or you |
 | `tt-record` | Writing a confirmed decision or a lesson from a fix into `.trellis/spec/` | The agent, or you |
 | `tt-digest` | Distilling old tasks and journals into specs, one topic at a time | You only |

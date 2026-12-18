@@ -445,7 +445,7 @@ class DashboardAndLanguageTest(RepoTestCase):
     def test_task_list_and_log_in_english_and_chinese(self):
         empty_tasks = self.tt("task", "list")
         self.assert_ok(empty_tasks)
-        self.assertIn("No cross-session tasks", empty_tasks.stdout)
+        self.assertIn("No tasks", empty_tasks.stdout)
 
         empty_log_zh = self.tt("--lang", "zh", "log")
         self.assert_ok(empty_log_zh)
@@ -485,6 +485,8 @@ class DashboardAndLanguageTest(RepoTestCase):
                 "task only",
                 "--review",
                 "self",
+                "--review-waived",
+                "user confirmed self-review",
             )
         )
         self.write("README.md", "v2\n")

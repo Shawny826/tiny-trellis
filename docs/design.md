@@ -1,8 +1,8 @@
 # tiny-trellis (tt) 设计文档
 
-状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-09。支持平台：Claude Code、Codex、Antigravity、DeepSeek Harness 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
+状态：持续演进（已实现 Python 标准库版本）。更新日期：2026-12-17。支持平台：Claude Code、Codex、Antigravity、DeepSeek Harness 与通用底座（`AGENTS.md` + `.agents/skills/`）。实现语言：Python 3.9+，仅用标准库。
 
-文中的命令名、文件名均为草案。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
+文中的命令名、文件名以当前实现为准（早期草案记录保留在各节演变说明中）。平台能力一节的事实已对照官方文档或源码核实，来源见文末；标注"待核实"的内容尚无依据。
 
 ## 1. 要解决的问题
 
@@ -13,32 +13,35 @@ Trellis 让小任务和大任务付同样的固定成本：每次会话注入流
 - 上下文成本是首要削减对象。
 - 不允许漏掉规范。
 - 流程走多重由模型判断，用户可以显式声明覆盖。
+- 多个 agent 共用同一套项目任务记录和流程约定，确保跨 agent、跨轮次与跨会话可交接。
 
 做法分三部分：
 
 - **管理方案写进项目级提示词。** 它是一段固定文字，以受管块的形式放在项目的 `AGENTS.md` 里，由平台原生加载，压缩后平台会重新注入，不依赖 hook。
 - **动态状态由一个小 hook 补充。** 进行中的任务、上次未记录的改动这类会变的内容，由启动 hook 输出一行状态。
-- **操作步骤放在技能里。** 澄清需求、跨会话任务、独立审查、记录知识等步骤写成技能，平时只有描述常驻上下文，用到时才加载正文。
+- **操作步骤放在技能里。** 澄清需求、任务管理、独立审查、记录知识等步骤写成技能，平时只有描述常驻上下文，用到时才加载正文。
 - **事后用确定性的方式核对。** 项目登记的检查脚本每轮结束时自动运行，验证命令在收尾时由 CLI 执行并记录真实结果。
 
 ## 2. 范围
 
 **全局提示词不在 tiny-trellis 的范围内。** `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md` 这类用户级指令由平台在每个会话中必然加载，tiny-trellis 不读取、不复制、不检查它们，也不为其中的规则安装任何拦截或检查。
 
-tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知识（规范、调研、任务、日志）、项目自己登记的检查。
+tiny-trellis 为项目内参与工作的 agent 提供共同使用的流程管理准则和任务记录，包括项目管理方案、项目知识（规范、调研、任务、日志）以及项目自行登记的检查。它不编排一般 agent 的派发，不决定 agent 数量、角色分工、任务拆分或并行方式，这些由主 agent 和宿主平台决定。
+
+`tt-review` 是明确限定范围的例外。它规定在高风险改动或用户要求时执行独立审查，并定义审查交接信息和结果处理；该审查流程可派发审查 agent，但不延伸为一般任务的 agent 编排。
 
 ## 3. 系统行为
 
 ### 3.1 会话开始
 
 - 平台加载全局提示词（与本工具无关）和项目级提示词。项目级提示词里的受管块告诉模型：流程如何分级、何时创建任务、怎样收尾、项目知识在哪里。
-- 启动 hook 调用 CLI 输出一行状态：本机调用 CLI 的命令前缀，以及进行中的跨会话任务、"上次会话有未记录的改动"提示（如有）。没有任务和提示时也输出这一行，这样模型能分辨出 hook 没有运行的情况；命令前缀因机器而异，不能写进随仓库共享的受管块。
+- 启动 hook 调用 CLI 输出一行状态：本机调用 CLI 的命令前缀，以及进行中的任务、"上次会话有未记录的改动"提示（如有）。没有任务和提示时也输出这一行，这样模型能分辨出 hook 没有运行的情况；命令前缀因机器而异，不能写进随仓库共享的受管块。
 
 之后每轮对话不再注入任何内容。上下文被压缩后，两个平台都会重新注入项目级提示词，启动 hook 也会再次运行。
 
 ### 3.2 执行任务
 
-模型按受管块中的判据自行判定任务级别，用户的显式声明优先。默认由主代理自己实现，不派发实现子代理。长文知识（规范细节、调研结论）不注入，模型需要时按受管块给出的索引读取。
+模型按受管块中的判据自行判定任务级别，用户的显式声明优先。默认由主代理自己实现。是否派发一般实现或检索 agent、派发数量、分工和并行方式由主 agent 与宿主平台决定，tiny-trellis 不规定。所有参与工作的 agent 共用项目知识索引和适用的任务记录；主 agent 汇总各 agent 的进展并写回共同记录，避免并行改写造成状态冲突。`tt-review` 按独立审查流程处理，见 4.1、4.3 和 5.5。长文知识（规范细节、调研结论）不注入，模型需要时按受管块给出的索引读取。
 
 ### 3.3 每轮结束
 
@@ -57,11 +60,11 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 2. 执行模型给出的验证命令，记录真实的退出码和输出摘要。
 3. 以上都完成后，向日志追加一条记录。
 
-收尾时由模型对照任务目标和验收标准自检；高风险改动另派独立上下文审查，见 4.1。
+收尾时由模型对照任务目标和验收标准自检；高风险改动按 `tt-review` 流程进行独立上下文审查，且关闭任何 `.trellis/tasks/` 任务前必须先向用户发起 `tt-review` 建议并获得确认，见 4.1 与 4.3。
 
-### 3.5 跨会话
+### 3.5 任务文件（复杂任务与跨会话）
 
-模型判定任务会跨会话时，创建一个单文件任务记录，写明目标、验收标准、已完成部分、下一步和中途做的决定。新会话中启动 hook 会指向它，模型读取后继续。
+模型判定任务为复杂多步骤工作（即使可在单会话内完成）或预计跨会话时，创建一个单文件任务记录，写明目标、验收标准、已完成部分、下一步和中途做的决定。推进过程中的中间轮次按 `tt-continue` 更新文件，并用 `finish --task <文件名>` 记录到对应任务；新会话中启动 hook 会指向它，模型读取后继续；最终关闭任务时走 `tt-finish` 并先向用户发起 `tt-review` 建议。
 
 ## 4. 条件与结果
 
@@ -69,9 +72,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 | 级别 | 判定条件 | 流程 | 落盘内容 |
 |---|---|---|---|
-| 小任务 | 需求无歧义，预计本次会话完成，不改公共接口、数据结构或依赖 | 直接执行，收尾核对 | 一条日志 |
-| 跨会话任务 | 预计跨会话，或需求存在需要用户确认的歧义 | 先写目标和验收标准，再执行 | 任务文件，加日志 |
-| 高风险改动 | 涉及公共接口、数据迁移、安全、批量删除 | 在上面任一流程之上，加独立上下文审查 | 审查结论并入日志 |
+| 小任务 | 需求无歧义，步骤简单且预计本次会话完成，不改公共接口、数据结构或依赖 | 直接执行，收尾核对 | 一条日志 |
+| 任务文件（复杂 / 跨会话任务） | 复杂多步骤工作（含单会话可完成的复杂任务）、预计跨会话，或需求存在需要用户确认的歧义 | 先写目标和验收标准，再执行；关闭前必须向用户建议 `tt-review` | 任务文件，加日志 |
+| 高风险改动 | 涉及公共接口、数据迁移、安全、批量删除 | 在上面任一流程之上，按 `tt-review` 进行独立上下文审查 | 审查结论并入日志 |
 
 - 判据写成可观察的条件，是因为要支持多种模型，能力弱的模型倾向于低估任务规模。
 - 执行中发现规模超出预期可以随时升级；降级需要用户同意。
@@ -97,8 +100,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 项目检查不通过 | 收尾命令失败，不写日志 |
 | 验证命令退出码非零 | 收尾命令失败，不写日志，模型修复后重跑 |
 | 改动没有可执行的验证（如只改文档） | 明确记为"无验证"，不留空 |
-| 小任务或跨会话任务 | 由主代理对照目标和验收标准自检，日志记为"自检" |
-| 高风险改动，或用户要求 | 派独立上下文的审查子代理，日志记为"独立审查" |
+| 小任务或进行中任务的中间轮次 | 由主代理对照目标和验收标准自检，日志记为"自检"（无需 `--review-waived`） |
+| 关闭 `.trellis/tasks/` 任务 | 关闭前必须向用户发起 `tt-review` 建议并等待确认：同意则派独立审查并记 `--review independent`；拒绝或放弃无代码改动则记 `--review self --review-waived "<reason>"`，缺少 `--review-waived` 时 `finish` 拒绝记录 |
+| 高风险改动，或用户要求 | 按 `tt-review` 流程进行独立上下文审查，日志记为"独立审查" |
 | 会话结束时没有调用收尾命令 | 下次会话的启动 hook 提示存在未记录的改动 |
 
 最后一行是对"流程交给模型判断"的补偿：不强制模型收尾，但漏掉的收尾在下次会话一定会被看见。检测方式是比对当前 Git 状态与最后一条日志记录的状态，因此本工具要求项目是 Git 仓库。
@@ -159,7 +163,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 "原因"由模型提供一句话；日期、改动文件、验证结果、检查结果、提交号由 CLI 采集。
 
-### 5.4 跨会话任务文件
+### 5.4 任务文件示例
 
 ```markdown
 # 回调重试策略重构
@@ -183,9 +187,13 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 定义文件见 `src/ttlib/assets/reviewer.md` 和 `src/ttlib/assets/reviewer.toml`，两份的指令正文逐字相同，中文对照见 [zh/reviewer.zh.md](zh/reviewer.zh.md)。回复格式固定为四部分（结论、验收标准逐条、发现、未检查），每条发现标明"已确认"或"判断"，与日志区分事实和模型判断的原则一致。名称用下划线 `tiny_trellis_reviewer`，因为 Codex 文档的示例用下划线，连字符是否可用没有说明。
 
+审查子代理定义和 `tt-review` 技能都不指定 `model` 或 `reasoning_effort`，也不向运行时派发传入固定值。模型与推理强度由宿主平台按其会话配置和默认规则决定，各平台的继承行为可能不同，`tt` 不保证所有平台最终使用完全相同的配置。
+
 ## 6. 边界与误区
 
-**不是每个阶段都需要子代理。** 子代理只在两种情况下划算：检索范围大到会污染主上下文，或需要没看过实现过程的独立审查。实现阶段派子代理会丢掉主代理在规划时积累的上下文，只能重新注入，这正是 Trellis 重复注入成本的主要来源。
+**一般 agent 的派发由主 agent 和宿主平台决定。** tiny-trellis 不规定普通检索或实现任务是否使用子代理，也不管理数量、分工与并行调度。它提供所有参与 agent 共用的项目知识、任务记录和交接流程，由主 agent 汇总状态并维护一致的记录。
+
+**`tt-review` 是独立审查的专门流程。** 高风险改动或用户要求独立审查时，按审查技能交接目标、验收标准和改动范围，并处理审查结论；审查 agent 应处于独立上下文。此例外只覆盖审查，不改变一般 agent 派发由宿主负责的边界。
 
 **项目级提示词同样只是上下文。** Claude Code 的文档写明，`CLAUDE.md` 是上下文而不是强制配置，不保证被严格遵守。受管块越短、越具体，越容易被遵守；真正的保证只来自检查脚本和验证命令。
 
@@ -197,7 +205,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 **不强制每轮核对全部要求。** 一轮结束不等于任务结束。多轮任务里每轮都要求模型做完整核对并写日志，等于每轮都付一次审查的上下文成本，而查出来的结论仍然是模型的判断。
 
-**不做的事。** 不设每轮注入，不设阶段和流程手册，不设独立的需求文档文件，不做向量检索，不读取各平台的原始对话记录，首批不支持 Claude Code 和 Codex 之外的平台。
+**不做的事。** 不设每轮注入，不设阶段和流程手册，不设独立的需求文档文件，不做向量检索，不读取各平台的原始对话记录（平台范围已从首批的 Claude Code / Codex 演进为 7.9 / 7.11 的“通用底座 + 四个原生平台”分层结构）。
 
 **操作步骤放在技能里，不放在受管块里。** 早期草案不使用技能层，理由是不依赖各平台的技能目录约定。2026-11-19 改为使用技能：技能平时只有描述常驻上下文，正文在用到时才加载，比把步骤写进每个会话都全量加载的受管块更符合"按需读取"。受管块只保留每次都适用的规则，并指明什么情况用哪个技能，见 7.7。
 
@@ -213,16 +221,16 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 ### 7.1 磁盘上的内容
 
-| 术语 | 位置（草案） | 说明 |
+| 术语 | 位置 | 说明 |
 |---|---|---|
 | 管理方案 | 项目 `AGENTS.md` 中的受管块 | 固定文字，每个会话由平台加载 |
 | Claude Code 入口 | `.claude/CLAUDE.md` 中的 `@../AGENTS.md`；根目录已有 `CLAUDE.md` 时改用它，写 `@AGENTS.md` | 让 Claude Code 加载同一份受管块 |
 | 长文知识 | `.trellis/spec/` | 沿用 Trellis 已有的规范文件，按需读取 |
 | 调研笔记 | `.trellis/spec/research/` | 规则背后的证据和被放弃的方案，由规则链接过去；不列入知识索引 |
 | 知识索引 | `.trellis/spec/index.md` | 每个规范或调研文件一行说明；模型先读索引，再只读适用的文件 |
-| 任务 | `.trellis/tasks/<日期>-<名称>.md` | 仅跨会话任务才创建，单文件，由 `task new` 按模板生成 |
-| 日志 | `.trellis/workspace/<开发者>/tiny-journal.md` | 只追加，每次收尾一条；跨会话任务每个会话至少一条，并链接任务文件。开发者目录名取自 `git config user.name`，除字母、数字、点和连字符以外的字符换成连字符 |
-| 审查子代理 | `.claude/agents/tiny_trellis_reviewer.md`、`.codex/agents/tiny_trellis_reviewer.toml` | 由 `init` 写入；源文件在 `src/ttlib/assets/` |
+| 任务 | `.trellis/tasks/<日期>-<名称>.md` | 复杂多步骤或跨会话任务创建，单文件，由 `task new` 按模板生成 |
+| 日志 | `.trellis/workspace/<开发者>/tiny-journal.md` | 只追加，每次收尾一条；任务关联由 `--task` 明确指定，或仅根据本轮变更中的任务文件推断，不因当前只有一个活跃任务而自动关联；进行中任务每个已验证轮次至少一条，并链接任务文件。开发者目录名取自 `git config user.name`，除字母、数字、点和连字符以外的字符换成连字符 |
+| 审查子代理 | `.claude/agents/tiny_trellis_reviewer.md`、`.codex/agents/tiny_trellis_reviewer.toml` | 由 `init` 写入；源文件在 `src/ttlib/assets/`（Antigravity 与 DeepSeek Harness 尚未写入静态子代理文件，当前由 `tt-review` 引用 `.trellis/tiny/ttlib/assets/reviewer.md`） |
 | 项目检查 | `.trellis/tiny/checks/` | 项目登记的检查脚本，可以没有 |
 | 工具脚本 | `.trellis/tiny/` | CLI 的项目副本，hook 调用的就是它，随仓库提交 |
 | 安装记录 | `.trellis/tiny/config.json` | 安装的版本和平台，随仓库提交；有它就表示已安装 |
@@ -230,24 +238,24 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 升级备份 | `.trellis/tiny/.backup-<时间>/` | 升级时被替换或退役的文件，不提交 |
 | 运行时状态 | `.trellis/tiny/.runtime/` | `local.json`（本机解释器与 shell）和 `state.json`（基线快照、上次通过检查时的快照、已阻止过的失败），不提交 |
 | 基线引用 | `refs/worktree/tiny-trellis/last-finish` | 指向基线快照的提交，防止 `git gc` 回收；每个工作树各一份，默认不会被推送 |
-| 本机排除规则 | `.git/info/exclude` | 加入 `/.claude/settings.local.json` 和 `/.codex/hooks.json`；两者含本机路径，不进 Git |
+| 本机排除规则 | `.git/info/exclude` | 加入 `/.claude/settings.local.json`、`/.codex/hooks.json` 和 `/.agents/hooks.json`；均含本机路径，不进 Git |
 | 上游归档 | `.trellis/archive/upstream-<时间>/` | 仅迁移时创建：移走的上游文件、`MIGRATION.md`，以及让归档文件不被上级规则忽略的 `.gitignore` |
 | 旧任务索引 | `.trellis/spec/upstream-tasks.md` | 仅迁移时创建：每个上游任务一行，链接到它的 `prd.md` 或任务目录 |
 | 技能（Claude Code） | `.claude/skills/tt-*/SKILL.md` | 10 个技能；仅用户调用的四个在头部多一行 `disable-model-invocation: true` |
-| 技能（Codex） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；仅用户调用的四个另有 `agents/openai.yaml` |
+| 技能（DeepSeek Harness） | `.dsh/skills/tt-*/SKILL.md` | 10 个技能（优先级高于 `.agents/skills/`）；仅用户调用的四个写入 `disable-model-invocation: true` |
+| 技能（Codex / Antigravity / Generic） | `.agents/skills/tt-*/SKILL.md` | 与源文件相同；启用 Codex 时为仅用户调用的四个另写 `agents/openai.yaml` |
 
-日志文件与上游 journal 文件的具体兼容方式待读上游源码后确定。
-
-### 7.2 命令（草案）
+### 7.2 命令
 
 | 命令 | 作用 |
 |---|---|
-| `tt init [--claude] [--codex] [--migrate] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 未安装的项目：全新安装，不带平台参数时两个平台都装。已安装的项目：升级到本机 tt 的版本，见 7.8。所有新内容先算好再写，任何一处出错都不改动文件。项目装有上游 Trellis 时先迁移再安装：在终端里列出计划并询问确认，`--migrate` 免确认，见 7.6 |
-| `tt update [--claude] [--codex] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 与 `tt init` 相同，但只用于已安装的项目；没有 `config.json` 时报错并提示改用 `tt init`，见 7.8 |
-| `tt.py status [--hook]` | 输出一行状态：命令前缀、进行中的任务、未记录改动的文件数 |
-| `tt.py check [--hook]` | 手动运行项目检查；带 `--hook` 时作为结束 hook，失败以退出码 2 阻止结束 |
-| `tt.py finish --reason ... (--verify CMD \| --no-verify WHY) --review self\|independent [--task NAME]` | 复跑检查，执行验证命令，写日志；自上次收尾以来没有改动时拒绝执行 |
-| `tt.py task new TITLE` / `task close NAME` | 创建、结束跨会话任务 |
+| `tt init [--claude] [--codex] [--antigravity] [--dsh] [--generic] [--all] [-y] [--migrate] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 未安装的项目：全新安装（交互终端弹出平台多选复选框）。已安装的项目：升级或交互式增减平台，见 7.8。所有新内容先算好再写，任何一处出错都不改动文件。项目装有上游 Trellis 时先迁移再安装：在终端里列出计划并询问确认，`--migrate` / `--yes` 免确认，见 7.6 |
+| `tt update [--claude] [--codex] [--antigravity] [--dsh] [--generic] [--all] [-y] [--dry-run] [--force \| --keep] [--allow-downgrade]` | 与 `tt init` 相同，但只用于已安装的项目且不弹出平台选择菜单；没有 `config.json` 时报错并提示改用 `tt init`，见 7.8 |
+| `tt.py status [--hook] [--bar] [--format default\|antigravity]` | 输出状态看板（默认）、Hook 单行状态（`--hook`）或紧凑状态栏（`--bar`） |
+| `tt.py check [--hook] [--format default\|antigravity]` | 手动运行项目检查；带 `--hook` 时作为结束 hook，默认以退出码 2 阻止结束（Antigravity 格式以 JSON `decision: continue` 返回） |
+| `tt.py finish --reason ... (--verify CMD \| --no-verify WHY) --review self\|independent [--review-waived WHY] [--task NAME]` | 复跑检查，执行验证命令，写日志；任务归属使用显式 `--task`，否则只根据本轮改动的任务文件推断，绝不因只有一个活跃任务就自动关联；关闭 `.trellis/tasks/` 任务时若传 `--review self`，必须同时传入 `--review-waived`（与 `--review independent` 互斥） |
+| `tt.py task new TITLE` / `task close NAME` / `task list [--all]` | 创建、关闭、列出任务文件 |
+| `tt.py log [-n N]` | 查看最近 N 条 `tiny-journal.md` 收尾记录（默认 5） |
 
 调用形式为"本机解释器 + `.trellis/tiny/tt.py` + 命令"，解释器部分由状态行告诉模型。`finish` 不做 Git 提交，只记录当时的提交号和工作区状态。
 
@@ -269,6 +277,12 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 | 审查方加载的提示词 | 自定义子代理默认加载全部 `CLAUDE.md` 层级及作为项目指令加载的 `AGENTS.md`；内置 Explore 和 Plan 不加载 | 文档未说明 |
 | 委派触发 | 模型按子代理的 `description` 委派 | 仅在用户直接要求，或 `AGENTS.md`、技能指令要求时委派 |
 | 审查方只读 | 用 `tools` 白名单去掉编辑类工具和派发工具；子代理的 `permissionMode` 在 auto 模式下被忽略，不能依赖；Bash 和 PowerShell 仍能写文件，这部分只能靠指令约束 | 只能靠指令约束；定义文件不能覆盖父会话的沙箱与审批设置 |
+
+补充（2026-12-14 核实，涵盖 Antigravity 与 DeepSeek Harness 的静态子代理边界）：
+
+- **Antigravity**：App（`v2.15+`）与 CLI（`v1.1.x+`）已原生支持静态自定义子代理发现（项目级 `.agents/agents/<name>.md` 或 `.agents/agents/<name>/agent.md`、全局 `~/.gemini/config/agents/`），支持 `tools`、`subagent`、`mainAgent`、`commandExecutionPolicy` 与抽象 `model` 档位（`inherit` / `flash` / `pro`，无法指定具体模型 ID 或独立 `effort`）。当前 `tt` 尚未为 Antigravity 写入静态审查子代理文件，`tt-review` 暂沿用运行时读取 `.trellis/tiny/ttlib/assets/reviewer.md` 的回退方式。
+- **DeepSeek Harness（`0.2.2-rc.5`）**：确实没有静态 `.dsh/agents/*.md` 加载器，仅支持内置 `subagent` 工具动态派发，详情见 7.11。
+- **独立审查的触发可靠性**：静态注册 `.claude/agents/tiny_trellis_reviewer.md` 与 `.codex/agents/tiny_trellis_reviewer.toml` 只表示审查子代理就绪待命（Codex 不会仅凭 `.toml` 主动委派）；因此在 2026-12-14 为关闭 `.trellis/tasks/` 任务补齐了 `tt-finish` 强制询问用户是否运行 `tt-review` 的流程与 `finish --review-waived` CLI 卡口。
 
 由此得出三条实现约束：
 
@@ -344,9 +358,9 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 |---|---|---|---|
 | `tt-brainstorm` | 需求里有只有用户能做的选择，或验收标准不清：一次问一个问题，写下目标和验收标准 | brainstorm | 模型自动调用 |
 | `tt-grillme` | 用户想在动手前把方案彻底推敲一遍：按决策树逐个分支追问，直到没有未决的分支 | 无（沿用常见的 grill-me 用法） | 仅用户调用 |
-| `tt-task` | 创建跨会话任务 | start | 模型自动调用 |
-| `tt-continue` | 跨会话任务的恢复与每轮更新 | continue | 模型自动调用 |
-| `tt-finish` | 收尾已完成的改动，或关闭/放弃跨会话任务 | finish-work | 模型自动调用 |
+| `tt-task` | 为复杂多步骤或跨会话工作创建任务文件 | start | 模型自动调用 |
+| `tt-continue` | 进行中任务的恢复与每轮更新 | continue | 模型自动调用 |
+| `tt-finish` | 收尾已完成的改动，或关闭/放弃任务（关闭任务前强制向用户建议 `tt-review`） | finish-work | 模型自动调用 |
 | `tt-review` | 高风险改动的独立审查：派发审查子代理，处理回复，没有子代理时退回自检 | check | 模型自动调用 |
 | `tt-record` | 用户确认的决定、修复得出的经验、规则被替换时，更新规范和索引 | update-spec、break-loop | 模型自动调用 |
 | `tt-digest` | 把迁移留下的旧任务和旧日志按主题整理成规范 | mini-trellis 的 session-insight | 仅用户调用 |
@@ -407,10 +421,10 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 
 针对新手上手时遇到的"装完删了下载目录就失效""换机克隆报 `.runtime` 缺失""缺乏可视化状态与查询命令"以及新平台适配问题，做出四项演进：
 
-- **双层平台架构（`generic` + 主力平台原生适配）。** 主流编码工具大多已支持读取 `AGENTS.md` 与 `.agents/skills/`。新增 `--generic` 通用底座（只写 `AGENTS.md`、`.agents/skills/` 与 `.trellis/`，不生成平台私有 Hook），并新增 `--antigravity` 原生支持（写入 `.agents/hooks.json`，由 `.git/info/exclude` 排除；`SessionStart` 通过 `injectSteps` 注入英文模型状态行，`Stop` 按 `decision: continue|allow` 与 `continuationActive` 防死循环协议运行）。原计划同时在 `SessionStart` 中附加 `metadata.user_markdown` 渲染状态卡片，2026-12-03 实测确认 Antigravity 1.5.20 的 `utils.ScrubInternalFields` 遍历 `map<string, string>` 字段时会 panic（`type mismatch: cannot convert string to message`）并丢弃整条注入结果，因此改为不输出 `metadata`，仅注入 `systemMessage`。`tt-review` 增加在无静态子代理文件平台上直接引用 `.trellis/tiny/ttlib/assets/reviewer.md` 派发只读子代理的说明。
+- **双层平台架构（`generic` + 主力平台原生适配）。** 主流编码工具大多已支持读取 `AGENTS.md` 与 `.agents/skills/`。新增 `--generic` 通用底座（只写 `AGENTS.md`、`.agents/skills/` 与 `.trellis/`，不生成平台私有 Hook），并新增 `--antigravity` 原生支持（写入 `.agents/hooks.json`，由 `.git/info/exclude` 排除；`SessionStart` 通过 `injectSteps` 注入英文模型状态行，`Stop` 按 `decision: continue|allow` 与 `continuationActive` 防死循环协议运行）。原计划同时在 `SessionStart` 中附加 `metadata.user_markdown` 渲染状态卡片，2026-12-03 实测确认 Antigravity 1.5.20 的 `utils.ScrubInternalFields` 遍历 `map<string, string>` 字段时会 panic（`type mismatch: cannot convert string to message`）并丢弃整条注入结果，因此改为不输出 `metadata`，仅注入 `systemMessage`。`tt-review` 增加在 `tt` 尚未写入静态子代理文件的平台（当前为 Antigravity 与 DeepSeek Harness）上直接引用 `.trellis/tiny/ttlib/assets/reviewer.md` 派发只读子代理的说明（2026-12-14 更正：Antigravity 平台本身已正式支持 `.agents/agents/*.md`，仅 DSH `0.2.2-rc.5` 无静态加载器）。
 - **自包含全局安装与用户级 `PATH`。** `tt install` 默认把 `tt.py` 和 `ttlib/` 拷贝到 `~/.tiny-trellis/`（可通过 `--home-dir` 或 `TT_HOME` 指定），删除或移动最初的 `git clone` 目录不再导致全局 `tt` 失效；在本仓库做自迭代开发时用 `tt install --dev` 直接链接源码目录。启动目录不在 `PATH` 中时，支持通过交互确认或 `--add-path` 写入用户级配置（Windows 写 `HKCU\Environment\Path`，POSIX 写用户 shell profile），绝不触碰系统级环境变量。
 - **新手引导与跨机 `.runtime/` 自愈。** 在交互终端首次运行无参数 `tt init` 时，自动检测本机已装平台供勾选确认，并在未初始化 Git、尚无首次提交或未设置 `git user.name` 时交互引导（脚本可用 `--yes` 免交互完成）。当已安装项目被克隆到另一台机器、缺少 `.trellis/tiny/.runtime/` 时，`status`、`check`、`task`、`finish` 自动探测解释器与 shell 生成 `local.json`，并以当前 `HEAD` 建立初始基线，不再报错中断；若本机缺少平台本地 Hook 文件则在 `tt status` 中给出补装提示。
-- **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`（完全继承宿主会话）；面向人的 CLI 向导、状态栏与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
+- **零上下文税状态反馈与双语人机界面。** 不在 `.claude/settings.local.json` 中默认注入 `statusLine`（IDE 插件与桌面端不可见，且终端状态栏轮询会频繁触发快照计算；仅保留 `tt status --bar` 供纯终端用户按需手配）；CLI 补齐面向开发者的多行 `tt status` 面板、`tt task list [--all]` 与 `tt log [-n N]`；受管块约定仅在创建/关闭任务和运行 `finish` 时用一行向用户汇报结果。给模型读的受管块、技能、审查提示词及 `--hook` 消息保持英文，且绝不硬编码 `model` 或 `reasoning_effort`；未指定时由宿主平台按当前会话设置和平台默认规则解析；面向人的 CLI 向导、状态栏与看板支持 `en`/`zh`（按 `--lang`、`TT_LANG`、系统语言依次判定）。
 
 ### 7.10 仓库目录重构与历史遗留清理（2026-12-08）
 
@@ -434,9 +448,11 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 ## 8. 已确认的决策
 
 - 首要削减上下文成本；知识记忆是必须保留的核心。
+- tiny-trellis 为所有参与 agent 提供共同使用的项目知识、任务记录和工作流程，不编排一般 agent 的派发、数量、分工、任务拆分或并行方式；由主 agent 与宿主平台决定。主 agent 汇总参与 agent 的进展并维护单一一致的任务记录（2026-12-17）。
 - 流程关卡交给模型判断，用户可显式声明；未声明时完全由模型判断。
 - 小任务直接执行，但要记录"为什么改"和"验证结果如何"。
 - 独立审查由没看过实现过程的独立上下文承担，仅用于高风险改动或用户要求时。
+- `tt-review` 是上述一般 agent 编排边界的专门例外：它规定独立审查的触发、交接和结果处理，可以派发审查 agent；审查 agent 的 `model` 与 `reasoning_effort` 不由 tiny-trellis 固定，交由宿主平台按其配置和默认规则解析（2026-12-17）。
 - 兼容 `.trellis/` 目录，首次运行对历史内容做归档。
 - 当前为单人使用，首批平台为 Claude Code 和 Codex。
 - 实现语言为 Python，仅用标准库，不依赖 Node.js。
@@ -456,6 +472,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - 新增 DeepSeek Harness（`--dsh`，基准版本 `0.2.2-rc.5`）原生支持：项目侧写入 `.dsh/skills/tt-*/SKILL.md`（仅用户技能带 `disable-model-invocation: true`，遵循 500 字符描述上限）；生命周期 Hook 通过零依赖 ESM Cordis 插件包 `@tiny-trellis/dsh-plugin` 实现按工作区动态触发 `SessionStart`（含压缩后恢复、跳过子代理）与 `Stop`（含 `stop_hook_active` 防死循环），`tt install` 镜像至 `~/.tiny-trellis/dsh-plugin/` 且不自动修改 `$DSH_HOME`，由 `tt init --dsh` / `tt status` 只读检测并给出注册指引（2026-12-09）。
 - 已初始化项目的交互式平台增减与行内多选 TUI（2026-12-09 / 2026-12-10）：在已有 `.trellis/tiny/config.json` 的项目中直接运行交互式无平台参数的 `tt init`（非 `--yes` / `--dry-run`）时，先检测本机平台并弹出选择菜单（区分标注 `[已启用]` 与新发现的 `[本机检测到]`，直接回车默认选中「已启用 + 本机新检测到」）；交互菜单升级为仅依赖 Python 标准库（Windows `msvcrt` + 控制台 VT 模式、POSIX `termios`/`tty` + ANSI 重绘）的行内多选复选框（`↑`/`↓` 移动、`Space` 勾选/取消、`a` 全选、`Enter` 确认、`Esc` 取消，不支持原始模式或 `TT_PLAIN_PROMPT=1` 时自动回退到数字输入）。`tt update`、显式平台参数（增量合并）、`--yes`、`--dry-run` 与非交互环境均不弹窗并沿用原行为。取消勾选平台时，除受管文件由 `ownership.py` 自动退役备份外，同时摘除对应 Hook 文件中 `tiny-trellis` 条目（保留用户自定义配置，变空则删除文件与空父目录）、移除 `CLAUDE.md`/`.claude/CLAUDE.md` 中由 `tt` 写入的导入行（变空则删除）并在对应 Hook 文件已不存在时清理 `.git/info/exclude` 对应行。
 - 技能 `description` 中英双语格式（2026-12-10）：10 个 `tt-*` 技能的 `SKILL.md` frontmatter `description` 统一采用 `<简短中文摘要> — <English trigger>` 双语格式（总长 `< 500` 字符、不含未转义 `: `），使各平台 `/` 斜杠命令列表直接展示中文用途，同时保留英文触发条件与英文技能正文。
+- 拓宽 `tt-task` 覆盖复杂多步骤任务并加入任务关闭审查确认卡口（2026-12-14）：`.trellis/tasks/` 任务文件不再局限于“预计跨会话”，同时覆盖单会话内完成的复杂多步骤任务；小任务与进行中任务的 `tt-continue` 中间轮次保持免打扰，但**凡在 `tt-finish` 关闭已建任务前，必须先向用户发起一次 `tt-review` 建议并等待确认**。CLI 侧在 `finish` 中加入轻度卡口：检测到本次改动关闭了 `.trellis/tasks/` 任务（或 `--task` 指向已关闭任务）且传 `--review self` 时，必须提供单行 `--review-waived "<reason>"`（与 `--review independent` 互斥），日志记为 `self — waived: <reason>`，防止代理跳过 `tt-finish` 直接以 `--review self` 静默关单。同步更正 `tt-review` 与本文档中把 Antigravity 归为“无静态子代理文件平台”的过时表述。
 
 由最后一条推出、尚待确认的两点：
 
@@ -471,7 +488,7 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 ## 9. 待定事项
 
 - 受管块正文的定稿。
-- 审查子代理在两个平台上的实测：能否按受管块的说明被派发、回复是否遵守格式。
+- 审查子代理在各原生平台上的实测与跨平台静态注册；模型和推理强度由宿主平台解析，tiny-trellis 不提供固定值。若未来增加按项目或 agent 的显式配置，应与共享审查指令分离，交由后续 `tt-subagent` 任务设计。
 - 在真实的 Claude Code 和 Codex 会话中验证 hook：状态行是否注入、结束 hook 能否阻止结束、Codex 的 hook 在 Windows 上由什么 shell 执行。
 - 机器上没有 Python 时，是否提供"列出安装命令、经用户确认后执行"的选项。
 - 迁移遇到其他平台的上游文件时原地保留并列出，不归档、不改动（2026-11-19）。是否要真正迁移这些平台（摘掉它们配置里上游的部分），待定。
@@ -497,3 +514,4 @@ tiny-trellis 只负责项目内的三件事：项目的管理方案、项目知�
 - mini-trellis 的迁移指南、评测与工作原理文档：https://github.com/Tiger-zzZ/mini-trellis
 - Trellis：https://github.com/mindfold-ai/Trellis
 - DeepSeek Harness `0.2.2-rc.5` 源码：`deepseek-ai/deepseek-harness` 标签 `dsh-v0.2.2-rc.5`（commit `9c2670d`），核实了 `packages/skill/skill-filesystem`、`packages/context/agent-instructions`、`packages/core/agent`、`packages/core/agent-loop`、`packages/core/session`、`packages/boot/app-boot`、`packages/boot/plugin-manager`、`packages/experimental/hooks-{claude-code,codex}`、`packages/client/ui-chat` 及 `docs/subsystems/{skills,subagent,core,boot}.md`
+- Antigravity 自定义子代理、模型与版本记录（2026-12-14 核实）：https://antigravity.google/docs/subagents 、https://antigravity.google/docs/models 、https://antigravity.google/docs/changelog

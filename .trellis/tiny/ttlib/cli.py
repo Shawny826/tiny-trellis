@@ -136,12 +136,21 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--verify", help="command that shows the change works")
     verify.add_argument("--no-verify", dest="no_verify", help="why nothing can be run")
     finish_parser.add_argument("--review", required=True, choices=("self", "independent"))
-    finish_parser.add_argument("--task", help="task file name (active or closed), when more than one task applies")
+    finish_parser.add_argument(
+        "--review-waived",
+        dest="review_waived",
+        default=None,
+        help="why independent review was skipped when closing a task with --review self",
+    )
+    finish_parser.add_argument(
+        "--task",
+        help="task file name (active or closed) to associate with this journal entry",
+    )
 
     task_parser = commands.add_parser(
         "task",
         parents=[lang_parent],
-        help="cross-session task files",
+        help="task files for complex or cross-session work",
     )
     task_commands = task_parser.add_subparsers(dest="task_command", required=True)
     new_p = task_commands.add_parser("new", parents=[lang_parent], help="create a task file")
@@ -272,7 +281,14 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "check":
         return check_now(project)
     if args.command == "finish":
-        options = FinishOptions(args.reason, args.verify, args.no_verify, args.review, args.task)
+        options = FinishOptions(
+            args.reason,
+            args.verify,
+            args.no_verify,
+            args.review,
+            args.task,
+            args.review_waived,
+        )
         return finish(project, options)
     if args.command == "log":
         print(format_log(project, limit=args.limit))

@@ -224,3 +224,29 @@
 - Review: self
 - Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
 - Commit: e0ce3ff (with uncommitted changes)
+
+## 2026-12-14 17:02
+- Reason: Add task-close review-waiver gate (--review-waived) to finish/tt-finish, broaden tt-task to complex multi-step work, and fix outdated Antigravity/design docs
+- Changed: .agents/skills/tt-brainstorm/SKILL.md, .agents/skills/tt-continue/SKILL.md, .agents/skills/tt-finish/SKILL.md, .agents/skills/tt-grillme/SKILL.md, .agents/skills/tt-review/SKILL.md, .agents/skills/tt-task/SKILL.md, .claude/skills/tt-brainstorm/SKILL.md, .claude/skills/tt-continue/SKILL.md, .claude/skills/tt-finish/SKILL.md, .claude/skills/tt-grillme/SKILL.md, .claude/skills/tt-review/SKILL.md, .claude/skills/tt-task/SKILL.md, .dsh/skills/tt-brainstorm/SKILL.md, .dsh/skills/tt-continue/SKILL.md, .dsh/skills/tt-finish/SKILL.md, .dsh/skills/tt-grillme/SKILL.md, .dsh/skills/tt-review/SKILL.md, .dsh/skills/tt-task/SKILL.md, .trellis/spec/workflow-recording.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/agents-block.md, .trellis/tiny/ttlib/assets/skills/tt-brainstorm/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-continue/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-finish/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-grillme/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-review/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-task/SKILL.md, .trellis/tiny/ttlib/cli.py, .trellis/tiny/ttlib/finish.py, .trellis/tiny/ttlib/tasks.py, AGENTS.md, README.md, README.zh.md, docs/design.md, docs/zh/agents-block.zh.md, docs/zh/skills.zh.md, src/ttlib/assets/agents-block.md, src/ttlib/assets/skills/tt-brainstorm/SKILL.md, src/ttlib/assets/skills/tt-continue/SKILL.md, src/ttlib/assets/skills/tt-finish/SKILL.md, src/ttlib/assets/skills/tt-grillme/SKILL.md, src/ttlib/assets/skills/tt-review/SKILL.md, src/ttlib/assets/skills/tt-task/SKILL.md, src/ttlib/cli.py, src/ttlib/finish.py, src/ttlib/tasks.py, tests/test_ux_and_platforms.py, tests/test_workflow.py
+- Verify: `python3 -m unittest discover -s tests` — exit 0 — OK (skipped=5)
+- Checks: no project checks registered
+- Review: independent
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: 609a572 (with uncommitted changes)
+
+## 2026-12-17 16:48
+- Reason: Clarify shared agent workflow scope and tt-review exception in design documentation
+- Changed: docs/design.md
+- Verify: `python3 -m unittest discover -s tests && git diff --check` — exit 0 — OK (skipped=5)
+- Checks: no project checks registered
+- Review: self
+- Task: .trellis/tasks/2026-12-10-upstream-update-watch-for-trellis-and-mini-trellis.md
+- Commit: 609a572 (with uncommitted changes)
+
+## 2026-12-18 10:30
+- Reason: Fix finish task attribution and correct the 2026-12-17 design entry that was linked to the unrelated upstream-watch task
+- Changed: .agents/skills/tt-continue/SKILL.md, .agents/skills/tt-finish/SKILL.md, .claude/skills/tt-continue/SKILL.md, .claude/skills/tt-finish/SKILL.md, .dsh/skills/tt-continue/SKILL.md, .dsh/skills/tt-finish/SKILL.md, .trellis/spec/workflow-recording.md, .trellis/tiny/manifest.json, .trellis/tiny/ttlib/assets/skills/tt-continue/SKILL.md, .trellis/tiny/ttlib/assets/skills/tt-finish/SKILL.md, .trellis/tiny/ttlib/cli.py, .trellis/tiny/ttlib/finish.py, README.md, README.zh.md, docs/design.md, docs/zh/skills.zh.md, src/ttlib/assets/skills/tt-continue/SKILL.md, src/ttlib/assets/skills/tt-finish/SKILL.md, src/ttlib/cli.py, src/ttlib/finish.py, tests/test_workflow.py
+- Verify: `python3 -m unittest discover -s tests && git diff --check && cmp -s src/tt.py src/ttlib/assets/tt.py && cmp -s src/ttlib/finish.py .trellis/tiny/ttlib/finish.py && cmp -s src/ttlib/cli.py .trellis/tiny/ttlib/cli.py` — exit 0 — OK (skipped=5)
+- Checks: no project checks registered
+- Review: self
+- Commit: 609a572 (with uncommitted changes)

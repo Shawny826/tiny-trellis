@@ -13,7 +13,7 @@ The goal is a shared understanding with no open branch: every decision the plan 
 4. When an answer conflicts with an earlier answer, the code, or a spec, name the conflict and ask which wins. Don't skip a branch because it is awkward.
 5. Stop when no branch is open or when the user says so. Summarize the decisions in a few lines and list what is still open.
 6. Write the result down:
-   - For cross-session work, put the goal and acceptance criteria in the task file (see `tt-task`) and the decisions under Decisions.
+   - For complex multi-step or cross-session work, put the goal and acceptance criteria in the task file (see `tt-task`) and the decisions under Decisions.
    - Otherwise restate the goal and acceptance criteria to the user in two or three lines before you start.
    - A decision that later work must follow also goes through `tt-record`.
 

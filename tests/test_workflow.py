@@ -128,11 +128,28 @@ class FinishTest(WorkflowTestCase):
         self.assertEqual(completed.returncode, 1)
         self.assertIn("single line", completed.stderr)
 
-    def test_active_task_is_linked(self):
-        self.assert_ok(self.tt("task", "new", "Linked"))
+    def test_unrelated_change_is_not_linked_to_the_only_active_task(self):
+        self.assert_ok(self.tt("task", "new", "Upstream watch"))
+        self.assert_ok(self.finish("--no-verify", "create upstream task"))
         self.write("README.md", "x\n")
         self.assert_ok(self.finish("--no-verify", "docs"))
-        self.assertRegex(self.journal(), r"- Task: \.trellis/tasks/[\d-]+-linked\.md")
+        last_entry = self.journal().split("## ")[-1]
+        self.assertNotIn("- Task:", last_entry)
+
+    def test_explicit_task_is_linked_even_when_it_is_the_only_active_task(self):
+        self.assert_ok(self.tt("task", "new", "Linked"))
+        task_file = next((self.root / ".trellis/tasks").glob("*-linked.md"))
+        self.write("README.md", "x\n")
+        self.assert_ok(self.finish("--no-verify", "docs", "--task", task_file.name))
+        self.assertIn(f"- Task: .trellis/tasks/{task_file.name}", self.journal())
+
+    def test_modified_active_task_is_linked_without_explicit_flag(self):
+        self.assert_ok(self.tt("task", "new", "Updated"))
+        task_file = next((self.root / ".trellis/tasks").glob("*-updated.md"))
+        self.write(task_file.relative_to(self.root).as_posix(),
+                   task_file.read_text(encoding="utf-8") + "\nProgress note.\n")
+        self.assert_ok(self.finish("--no-verify", "update task record"))
+        self.assertIn(f"- Task: .trellis/tasks/{task_file.name}", self.journal())
 
     def test_closing_one_of_two_active_tasks_links_closed_task_not_other(self):
         self.assert_ok(self.tt("task", "new", "Alpha"))
@@ -143,7 +160,16 @@ class FinishTest(WorkflowTestCase):
 
         # Explicit --task accepts the just-closed task instead of rejecting it.
         self.assert_ok(self.tt("task", "close", alpha.stem))
-        self.assert_ok(self.finish("--no-verify", "close alpha", "--task", alpha.name))
+        self.assert_ok(
+            self.finish(
+                "--no-verify",
+                "close alpha",
+                "--task",
+                alpha.name,
+                "--review-waived",
+                "user confirmed self-review",
+            )
+        )
         last_entry = self.journal().split("## ")[-1]
         self.assertIn(f"- Task: .trellis/tasks/{alpha.name}", last_entry)
         self.assertNotIn(f"- Task: .trellis/tasks/{beta.name}", last_entry)
@@ -154,10 +180,109 @@ class FinishTest(WorkflowTestCase):
         gamma = next((self.root / ".trellis/tasks").glob("*-gamma.md"))
         self.assert_ok(self.finish("--no-verify", "create gamma"))
         self.assert_ok(self.tt("task", "close", gamma.stem))
-        self.assert_ok(self.finish("--no-verify", "close gamma"))
+        self.assert_ok(
+            self.finish(
+                "--no-verify",
+                "close gamma",
+                "--review-waived",
+                "user confirmed self-review",
+            )
+        )
         last_entry = self.journal().split("## ")[-1]
         self.assertIn(f"- Task: .trellis/tasks/{gamma.name}", last_entry)
         self.assertNotIn(f"- Task: .trellis/tasks/{beta.name}", last_entry)
+
+    def test_closing_task_with_self_review_requires_review_waived(self):
+        self.assert_ok(self.tt("task", "new", "Payment retry"))
+        task_file = next((self.root / ".trellis/tasks").glob("*-payment-retry.md"))
+        self.write("README.md", "step 1\n")
+        # Intermediate turn on an active task does not require --review-waived.
+        self.assert_ok(self.finish("--no-verify", "intermediate step"))
+
+        self.assert_ok(self.tt("task", "close", task_file.stem))
+        blocked = self.finish("--no-verify", "close without review decision")
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("--review-waived", blocked.stderr)
+        self.assertIn("tt-review", blocked.stderr)
+        self.assertIn("not recorded", self.hook("status").stdout)
+        self.assertEqual(self.journal().count("## "), 1)
+
+        waived = self.finish(
+            "--no-verify",
+            "close with waiver",
+            "--review-waived",
+            "user declined independent review",
+        )
+        self.assert_ok(waived)
+        last_entry = self.journal().split("## ")[-1]
+        self.assertIn("- Review: self — waived: user declined independent review", last_entry)
+        self.assertNotIn("not recorded", self.hook("status").stdout)
+
+    def test_closing_single_session_task_allows_independent_review_without_waiver(self):
+        self.assert_ok(self.tt("task", "new", "Single session complex"))
+        task_file = next((self.root / ".trellis/tasks").glob("*-single-session-complex.md"))
+        self.write("README.md", "all done in one session\n")
+        self.assert_ok(self.tt("task", "close", task_file.stem))
+
+        blocked = self.finish("--verify", self.verify_command(self.pass_script))
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("--review-waived", blocked.stderr)
+
+        reviewed = self.tt(
+            "finish",
+            "--reason",
+            "Close after independent review",
+            "--verify",
+            self.verify_command(self.pass_script),
+            "--review",
+            "independent",
+        )
+        self.assert_ok(reviewed)
+        self.assertIn("- Review: independent", self.journal())
+
+    def test_explicit_closed_task_flag_requires_review_waived_with_self_review(self):
+        self.assert_ok(self.tt("task", "new", "Already closed"))
+        task_file = next((self.root / ".trellis/tasks").glob("*-already-closed.md"))
+        self.assert_ok(self.tt("task", "close", task_file.stem))
+        self.assert_ok(
+            self.tt(
+                "finish",
+                "--reason",
+                "Initial close",
+                "--no-verify",
+                "docs only",
+                "--review",
+                "independent",
+            )
+        )
+        self.write("README.md", "follow-up note\n")
+        blocked = self.finish("--no-verify", "follow-up", "--task", task_file.name)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("--review-waived", blocked.stderr)
+
+    def test_review_waived_validation(self):
+        self.write("README.md", "small change\n")
+        contradictory = self.tt(
+            "finish",
+            "--reason",
+            "Contradictory flags",
+            "--no-verify",
+            "docs only",
+            "--review",
+            "independent",
+            "--review-waived",
+            "not allowed",
+        )
+        self.assertEqual(contradictory.returncode, 1)
+        self.assertIn("cannot be used with --review independent", contradictory.stderr)
+
+        blank = self.finish("--no-verify", "docs", "--review-waived", "   ")
+        self.assertEqual(blank.returncode, 1)
+        self.assertIn("--review-waived needs a value", blank.stderr)
+
+        multiline = self.finish("--no-verify", "docs", "--review-waived", "line1\nline2")
+        self.assertEqual(multiline.returncode, 1)
+        self.assertIn("single line", multiline.stderr)
 
     def test_finish_rejects_non_task_file_passed_to_task_flag(self):
         self.write(".trellis/tasks/notes.md", "# Just notes\n")

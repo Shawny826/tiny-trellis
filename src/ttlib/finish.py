@@ -12,7 +12,7 @@ from .journal import Entry, append_entry, render
 from .project import Project, developer_slug, git, load_local
 from .snapshot import Snapshot, changed_files, has_uncommitted, take_snapshot
 from .state import load_baseline, load_state, record_baseline
-from .tasks import active_tasks, closed_tasks_in, find_task
+from .tasks import active_tasks, closed_tasks_in, find_task, is_closed
 
 VERIFY_TIMEOUT_SECONDS = 1800
 FAILURE_TAIL_LINES = 40
@@ -25,10 +25,12 @@ class FinishOptions:
     no_verify: str | None
     review: str
     task: str | None
+    review_waived: str | None = None
 
 
 def finish(project: Project, options: FinishOptions) -> int:
     reason = _one_line(options.reason, "--reason")
+    review_waived = _validate_review_waived(options)
     developer = developer_slug(project)
     state = load_state(project)
     base = load_baseline(project, state)
@@ -36,6 +38,8 @@ def finish(project: Project, options: FinishOptions) -> int:
     if current.key == base.key:
         raise TinyError("nothing has changed since the last finish, so there is nothing to record")
     files = changed_files(base, current)
+    task_rel = _task_for(project, options.task, files)
+    _require_task_close_review(project, options, files, review_waived)
     results = run_checks(project, files)
     if not all_passed(results):
         print("Project checks failed; nothing was recorded.\n" + describe_failures(results),
@@ -50,14 +54,56 @@ def finish(project: Project, options: FinishOptions) -> int:
         changed=files,
         verification=verification,
         checks=summarize(results),
-        review=options.review,
-        task=_task_for(project, options.task, files),
+        review=_review_line(options.review, review_waived),
+        task=task_rel,
         commit=_commit_line(project, current),
     )
     path = append_entry(project, developer, render(entry))
     record_baseline(project, state, take_snapshot(project.root))
     print(f"Recorded in {project.relative(path)}.")
     return 0
+
+
+def _validate_review_waived(options: FinishOptions) -> str | None:
+    if options.review_waived is None:
+        return None
+    if options.review != "self":
+        raise TinyError("--review-waived cannot be used with --review independent")
+    return _one_line(options.review_waived, "--review-waived")
+
+
+def _require_task_close_review(
+    project: Project,
+    options: FinishOptions,
+    changed: list,
+    review_waived: str | None,
+) -> None:
+    if options.review != "self" or review_waived is not None:
+        return
+    closing = _closing_tasks(project, options.task, changed)
+    if not closing:
+        return
+    names = ", ".join(project.relative(path) for path in closing)
+    raise TinyError(
+        f"closing task ({names}) with --review self requires --review-waived \"<reason>\"; "
+        "ask the user whether to run `tt-review` first, or run `tt-review` and pass "
+        "--review independent"
+    )
+
+
+def _closing_tasks(project: Project, name: str | None, changed: list) -> list:
+    closing = list(closed_tasks_in(project, changed))
+    if name is not None:
+        explicit = find_task(project, name)
+        if is_closed(explicit) and explicit not in closing:
+            closing.append(explicit)
+    return closing
+
+
+def _review_line(review: str, review_waived: str | None) -> str:
+    if review_waived is not None:
+        return f"{review} — waived: {review_waived}"
+    return review
 
 
 def _verify(project: Project, options: FinishOptions) -> str | None:
@@ -88,13 +134,15 @@ def _task_for(project: Project, name: str | None, changed: list) -> str | None:
         return project.relative(find_task(project, name))
     tasks = active_tasks(project)
     closed = closed_tasks_in(project, changed)
+    changed_set = set(changed)
+    touched_active = [path for path in tasks if project.relative(path) in changed_set]
     if closed:
-        changed_set = set(changed)
-        touched_active = [path for path in tasks if project.relative(path) in changed_set]
         if len(closed) == 1 and not touched_active:
             return project.relative(closed[0])
         return None
-    return project.relative(tasks[0]) if len(tasks) == 1 else None
+    if len(touched_active) == 1:
+        return project.relative(touched_active[0])
+    return None
 
 
 def _commit_line(project: Project, snapshot: Snapshot) -> str:

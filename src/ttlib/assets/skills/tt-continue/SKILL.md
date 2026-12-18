@@ -1,9 +1,9 @@
 ---
 name: tt-continue
-description: 恢复并按轮更新跨会话任务 — Resume or update a cross-session task in .trellis/tasks/. Use when the status line names an active task and at the end of every turn that moved such a task forward.
+description: 恢复并按轮更新进行中的任务 — Resume or update an active task in .trellis/tasks/. Use when the status line names an active task and at the end of every turn that moved the task forward.
 ---
 
-# Continue a cross-session task
+# Continue an active task
 
 The task file is all a new session has, so it must be enough to continue the work without this conversation. You can't see when a session ends — the user may just close it — so keep the file current turn by turn rather than waiting for a last moment.
 
@@ -13,7 +13,7 @@ The task file is all a new session has, so it must be enough to continue the wor
 
 ## At the end of every turn that moved the task forward
 1. Update Done (what is finished and verified), Next (the first concrete step, then the rest), and Decisions (what was decided and why, including rejected options).
-2. Run `finish` for the work verified in this turn, with `--task <file name>` when more than one task is active. If nothing is verified yet, leave it for a later turn; the status line will show those changes as unrecorded.
+2. Run `finish` for the work verified in this turn and pass `--task <file name>` for the task being advanced, even when it is the only active task. Without `--task`, `finish` links a task only when exactly one active task file changed in this interval; otherwise it leaves the entry unlinked. If nothing is verified yet, leave it for a later turn; the status line will show those changes as unrecorded.
 
 ## Close
 When every acceptance criterion is met and verified, or when the work is abandoned, use `tt-finish` to close the task and record the wrap-up.

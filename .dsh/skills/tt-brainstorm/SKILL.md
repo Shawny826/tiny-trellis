@@ -12,7 +12,7 @@ The goal is a request precise enough that two people would build the same thing,
 3. Ask one question at a time, the most consequential first. Offer two or three concrete options with your recommendation and its reason, so the user can answer in a word.
 4. Ask a new question when an answer opens one. Once the remaining questions would not change the result, stop asking and state your assumptions instead.
 5. Write the result down:
-   - For cross-session work, put the goal and acceptance criteria in the task file (see `tt-task`) and the answers under Decisions.
+   - For complex multi-step or cross-session work, put the goal and acceptance criteria in the task file (see `tt-task`) and the answers under Decisions.
    - Otherwise restate the goal and acceptance criteria to the user in two or three lines before you start.
 6. If an answer is a rule that later work must follow, also record it with `tt-record`.
 

@@ -1,4 +1,4 @@
-"""Cross-session task files, one Markdown file per task in .trellis/tasks/."""
+"""Task files for complex multi-step or cross-session work, one Markdown file per task in .trellis/tasks/."""
 from __future__ import annotations
 
 import datetime
@@ -59,14 +59,14 @@ def format_task_list(project: Project, include_closed: bool = False) -> str:
     all_tasks = list_tasks(project, include_closed=True)
     if not all_tasks:
         return tr(
-            "No cross-session tasks in .trellis/tasks/.",
-            ".trellis/tasks/ 下暂无跨会话任务。",
+            "No tasks in .trellis/tasks/.",
+            ".trellis/tasks/ 下暂无任务。",
         )
     shown = all_tasks if include_closed else [t for t in all_tasks if t.status == "active"]
     closed_count = sum(1 for t in all_tasks if t.status != "active")
     lines = []
     if not shown:
-        lines.append(tr("No active tasks.", "当前没有进行中的跨会话任务。"))
+        lines.append(tr("No active tasks.", "当前没有进行中的任务。"))
     for item in shown:
         badge = (
             tr("active", "进行中")
@@ -98,7 +98,7 @@ def find_active(project: Project, name: str) -> Path:
 def find_task(project: Project, name: str) -> Path:
     """Resolve an active or closed tiny-trellis task file in .trellis/tasks/."""
     path = _task_path(project, name)
-    if not (_is_active(path) or _is_closed(path)):
+    if not (_is_active(path) or is_closed(path)):
         raise TinyError(f"{project.relative(path)} is not a tiny-trellis task file")
     return path
 
@@ -108,7 +108,7 @@ def closed_tasks_in(project: Project, rel_paths: list) -> list:
     closed = []
     for rel in rel_paths:
         path = project.root / rel
-        if path.parent == project.tasks and path.suffix == ".md" and path.is_file() and _is_closed(path):
+        if path.parent == project.tasks and path.suffix == ".md" and path.is_file() and is_closed(path):
             closed.append(path)
     return closed
 
@@ -163,7 +163,7 @@ def _is_active(path: Path) -> bool:
     return any(line.rstrip() == ACTIVE_LINE for line in read_exact(path).splitlines())
 
 
-def _is_closed(path: Path) -> bool:
+def is_closed(path: Path) -> bool:
     return any(line.rstrip() == CLOSED_LINE for line in read_exact(path).splitlines())
 
 

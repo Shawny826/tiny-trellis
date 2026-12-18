@@ -113,7 +113,7 @@ tiny-trellis: run commands as `<prefix> .trellis/tiny/tt.py <command>`. No activ
 | `.trellis/spec/index.md` | 知识索引模板（仅在该文件不存在时创建） | 是 |
 | `AGENTS.md` | 受管块（仅替换开始与结束标记之间的内容） | 是 |
 | `.claude/CLAUDE.md` | `@../AGENTS.md` 导入行（若项目根目录已有 `CLAUDE.md`，则在其中写入 `@AGENTS.md`） | 是 |
-| `.claude/agents/`、`.codex/agents/` | 审查子代理定义（在 Antigravity 和 DeepSeek Harness 上，`tt-review` 直接使用 `.trellis/tiny/ttlib/assets/reviewer.md`） | 是 |
+| `.claude/agents/`、`.codex/agents/` | 审查子代理定义（`tt` 尚未为 Antigravity 安装静态子代理文件，DeepSeek Harness `0.2.2-rc.5` 无静态子代理加载器；两者上 `tt-review` 均使用 `.trellis/tiny/ttlib/assets/reviewer.md`） | 是 |
 | `.claude/skills/tt-*/`、`.dsh/skills/tt-*/`、`.agents/skills/tt-*/` | 10 个技能（Claude Code 使用 `.claude/skills/`；DeepSeek Harness 使用 `.dsh/skills/`；Codex、Antigravity 与通用底座共用 `.agents/skills/`） | 是 |
 | `.claude/settings.local.json`、`.codex/hooks.json`、`.agents/hooks.json` | 平台 Hook 配置（含本机路径；DeepSeek Harness 改用注册到 DSH 的 `@tiny-trellis/dsh-plugin` 插件包） | 否，通过 `.git/info/exclude` 排除 |
 
@@ -176,6 +176,8 @@ python3 .trellis/tiny/tt.py check
 ```
 
 - `finish` 会先运行项目检查，再执行验证命令；任一步骤失败都不会写入日志。仅在没有任何可执行验证（如纯文档改动）时使用 `--no-verify "<reason>"`。
+- 日志需要关联任务时，始终传入 `--task <文件名>`，即使它是唯一的活跃任务。不传时，`finish` 只会根据本轮改动过的任务文件推断关联，否则日志不关联任务。
+- 关闭 `.trellis/tasks/` 中的任务时，若使用 `--review self` 则必须附带 `--review-waived "<reason>"`（记录已向用户建议 `tt-review` 并确认跳过，或任务放弃无需审查的原因）；小任务和 `tt-continue` 中间轮次无需该参数。
 - `finish` 不会执行 `git commit`，只记录当前提交号与工作区快照。
 
 ## 技能
@@ -185,9 +187,9 @@ python3 .trellis/tiny/tt.py check
 | 技能 | 用途 | 触发方式 |
 |---|---|---|
 | `tt-brainstorm` | 逐个问题澄清有歧义的需求 | 代理自动或用户手动 |
-| `tt-task` | 创建跨会话任务 | 代理自动或用户手动 |
-| `tt-continue` | 恢复并按轮更新跨会话任务 | 代理自动或用户手动 |
-| `tt-finish` | 收尾已完成的改动，或关闭/放弃跨会话任务 | 代理自动或用户手动 |
+| `tt-task` | 为复杂多步骤或跨会话工作创建任务文件 | 代理自动或用户手动 |
+| `tt-continue` | 恢复并按轮更新进行中的任务 | 代理自动或用户手动 |
+| `tt-finish` | 收尾已完成的改动，或关闭/放弃任务（关闭任务前强制向用户建议 `tt-review`） | 代理自动或用户手动 |
 | `tt-review` | 通过审查子代理对高风险改动执行独立审查 | 代理自动或用户手动 |
 | `tt-record` | 将已确认的决定或修复经验记录到 `.trellis/spec/` | 代理自动或用户手动 |
 | `tt-digest` | 按主题将旧任务和旧日志整理成当前规范 | 仅用户手动 |
